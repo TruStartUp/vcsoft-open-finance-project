@@ -1,0 +1,185 @@
+$ docker compose up -d --build
+ Image open-finance-api Building 
+ Image open-finance-portal Building 
+ Image open-finance-api-tools Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.70kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from Dockerfile
+#2 transferring dockerfile: 606B done
+#2 DONE 0.0s
+
+#3 [portal internal] load build definition from Dockerfile
+#3 transferring dockerfile: 536B done
+#3 DONE 0.0s
+
+#4 [api internal] load metadata for docker.io/library/node:22-alpine
+#4 DONE 0.0s
+
+#5 [api internal] load .dockerignore
+#5 transferring context: 111B done
+#5 DONE 0.0s
+
+#6 [migrate build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#7 [migrate internal] load build context
+#7 transferring context: 147.56kB done
+#7 DONE 0.0s
+
+#8 [migrate build 4/9] COPY prisma ./prisma
+#8 CACHED
+
+#9 [migrate build 2/9] WORKDIR /app
+#9 CACHED
+
+#10 [migrate build 3/9] COPY package.json package-lock.json prisma.config.ts ./
+#10 CACHED
+
+#11 [migrate build 5/9] RUN npm ci
+#11 CACHED
+
+#12 [migrate build 6/9] COPY tsconfig.json tsconfig.build.json openapi.yaml ./
+#12 DONE 0.0s
+
+#13 [migrate build 7/9] COPY src ./src
+#13 DONE 0.0s
+
+#14 [migrate build 8/9] COPY vendor ./vendor
+#14 DONE 0.0s
+
+#15 [migrate build 9/9] RUN npm run build
+#15 0.230 
+#15 0.230 > of-api@0.1.0 build
+#15 0.230 > tsc -p tsconfig.build.json
+#15 0.230 
+#15 ...
+
+#16 [portal internal] load metadata for docker.io/library/nginx:1.30.2-alpine
+#16 DONE 0.8s
+
+#6 [portal build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#17 [portal internal] load .dockerignore
+#17 transferring context: 104B done
+#17 DONE 0.0s
+
+#18 [portal internal] load build context
+#18 transferring context: 2.90kB done
+#18 DONE 0.0s
+
+#19 [portal runtime 1/4] FROM docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
+#19 resolve docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898 0.0s done
+#19 DONE 0.0s
+
+#20 [portal build 3/6] COPY package.json package-lock.json ./
+#20 CACHED
+
+#21 [portal build 5/6] COPY . .
+#21 CACHED
+
+#22 [portal runtime 3/4] COPY --chmod=0755 docker/05-portal-config.sh /docker-entrypoint.d/05-portal-config.sh
+#22 CACHED
+
+#9 [portal build 2/9] WORKDIR /app
+#9 CACHED
+
+#23 [portal build 4/6] RUN npm ci
+#23 CACHED
+
+#24 [portal runtime 2/4] COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+#24 CACHED
+
+#25 [portal build 6/6] RUN npm run build
+#25 CACHED
+
+#26 [portal runtime 4/4] COPY --from=build /app/dist /usr/share/nginx/html
+#26 CACHED
+
+#27 [portal] exporting to image
+#27 exporting layers done
+#27 exporting manifest sha256:a3496751196868593da9ac86cdbb7618766828b51f08a2f7e97a6eee9444c8f8 done
+#27 exporting config sha256:d0a072a83bde4a1d3ae2b1c3fa4ee03437d7b6ef55a4c0c27a304171acfe077c done
+#27 exporting attestation manifest sha256:ecc81e9737df43df7ff9f27f98e89f11013b915399cc596403236c1590da71da done
+#27 exporting manifest list sha256:134a8f0a6334e22325fa01a5a801f55c2b1edf93b86e343b84fffb1e0c4c654c done
+#27 naming to docker.io/library/open-finance-portal:latest done
+#27 unpacking to docker.io/library/open-finance-portal:latest done
+#27 DONE 0.0s
+
+#28 [portal] resolving provenance for metadata file
+#28 DONE 0.0s
+
+#15 [migrate build 9/9] RUN npm run build
+#15 DONE 2.3s
+
+#29 [migrate] exporting to image
+#29 exporting layers 0.1s done
+#29 exporting manifest sha256:6eac5585b94798904f46928b9beda945b8673c2992c0533cd5b83c979125990f done
+#29 exporting config sha256:3f2a075cab8517ca1e8eed701c563094c0e1703f29f825964c15e2699e3d7bab done
+#29 exporting attestation manifest sha256:915c80af4ed61785e7cc63982e7966abddb486b197d425af66da4c02a86e49ea done
+#29 exporting manifest list sha256:beb750d01fb1103d48e51d80423200910c49d48a6ccda6588d75d01e0cda48e9 done
+#29 naming to docker.io/library/open-finance-api-tools:latest done
+#29 unpacking to docker.io/library/open-finance-api-tools:latest 0.1s done
+#29 DONE 0.3s
+
+#30 [migrate] resolving provenance for metadata file
+#30 DONE 0.0s
+
+#31 [api runtime 3/7] COPY package.json package-lock.json ./
+#31 CACHED
+
+#32 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#32 CACHED
+
+#33 [api runtime 5/7] COPY --from=build /app/dist ./dist
+#33 DONE 0.0s
+
+#34 [api runtime 6/7] COPY --from=build /app/openapi.yaml ./
+#34 DONE 0.0s
+
+#35 [api runtime 7/7] COPY --from=build /app/vendor ./vendor
+#35 DONE 0.0s
+
+#36 [api] exporting to image
+#36 exporting layers 0.1s done
+#36 exporting manifest sha256:609b118fc521125eba568de3f600af9f0c86686cc0c7903f40dab16cdc84630b done
+#36 exporting config sha256:c1519bb8f360f66c7f5d7e13ad736ce9a18e39e3a8addbb76614e30051982f7f done
+#36 exporting attestation manifest sha256:9bcf7e59a73f0ff5b9d32c0be7c2486b4759ea274d15b062d72af0972c2ba4e0 done
+#36 exporting manifest list sha256:2d6926b89b4c0535c2cab788c5b86bc5c0c2746ba43a10a43501159a27eda73d done
+#36 naming to docker.io/library/open-finance-api:latest done
+#36 unpacking to docker.io/library/open-finance-api:latest 0.0s done
+#36 DONE 0.2s
+
+#37 [api] resolving provenance for metadata file
+#37 DONE 0.0s
+ Image open-finance-api-tools Built 
+ Image open-finance-api Built 
+ Image open-finance-portal Built 
+ Container open-finance-migrate-1 Recreate 
+ Container open-finance-migrate-1 Recreated 
+ Container open-finance-api Recreate 
+ Container open-finance-api Recreated 
+ Container open-finance-postgres Starting 
+ Container open-finance-postgres Started 
+ Container open-finance-postgres Waiting 
+ Container open-finance-postgres Healthy 
+ Container open-finance-migrate-1 Starting 
+ Container open-finance-migrate-1 Started 
+ Container open-finance-migrate-1 Waiting 
+ Container open-finance-migrate-1 Exited 
+ Container open-finance-api Starting 
+ Container open-finance-api Started 
+ Container open-finance-api Waiting 
+ Container open-finance-api Healthy 
+ Container open-finance-portal Starting 
+ Container open-finance-portal Started 
+exit code: 0
+$ docker compose ps
+NAME                    IMAGE                                                                     COMMAND                  SERVICE    CREATED          STATUS                                     PORTS
+open-finance-api        open-finance-api                                                          "docker-entrypoint.s…"   api        14 seconds ago   Up 5 seconds (healthy)                     0.0.0.0:3070->3070/tcp, [::]:3070->3070/tcp
+open-finance-portal     sha256:5ec2f8a1b8fc360b86a4a3dd529af7d069c9efea53834a40a90f60c01f61cebf   "/docker-entrypoint.…"   portal     2 hours ago      Up Less than a second (health: starting)   0.0.0.0:3071->3071/tcp, [::]:3071->3071/tcp
+open-finance-postgres   postgres:16-alpine                                                        "docker-entrypoint.s…"   postgres   2 hours ago      Up 13 seconds (healthy)                    127.0.0.1:5462->5462/tcp

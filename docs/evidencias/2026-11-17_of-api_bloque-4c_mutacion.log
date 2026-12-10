@@ -1,0 +1,415 @@
+== M1: the grant.revoked hook is removed, so a replayed code no longer revokes the consent ==
+mutated file: src/oauth/provider.ts (sha256 495836cbda98ac1f8d3d363c54ed7dc9f496833f544e9cd0ae8806b4ee742afc, original 5a39f698c2f25dab127bfc45c5dde234aeece1c19d6e0fcd80227c22d5c95603)
+$ npx vitest run test/consent-revocation.test.ts
+
+ RUN  v4.1.12 <repo>/of-api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "open_finance_test", schema "public" at "localhost:5462"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > invalidates a token issued before the consumer revokes from the panel 162ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the third party read and terminate its consent through the API 107ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the administrator revoke a consent, with a reason 81ms
+ × test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent when its authorization code is redeemed twice, and the token stops working 103ms
+   → expected 'ACTIVE' to be 'REVOKED' // Object.is equality
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > refuses new tokens on a grant whose consent is no longer active 79ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects the bearer scheme for a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another URL 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another method 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof that is stale 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof signed with a key the token is not bound to 3ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a replayed proof 13ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires the consents scope 53ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > hides other third parties' consents and records the attempt 38ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > stops serving a third party as soon as it is suspended 32ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > lists and filters consents without personal data beyond the subject id 31ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > shows a consent with its evidence and history, and its access history 54ms
+ ✓ test/consent-revocation.test.ts > consent screen protection > does not accept a decision without the anti-forgery token of its own session 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent when its authorization code is redeemed twice, and the token stops working
+AssertionError: expected 'ACTIVE' to be 'REVOKED' // Object.is equality
+
+Expected: "REVOKED"
+Received: "ACTIVE"
+
+ ❯ test/consent-revocation.test.ts:155:27
+    153|
+    154|     const detail = await server.consents.get(consentId);
+    155|     expect(detail.status).toBe("REVOKED");
+       |                           ^
+    156|     expect(detail.statusHistory.at(-1)).toMatchObject({
+    157|       fromStatus: "ACTIVE",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  20:11:57
+   Duration  2.39s (transform 145ms, setup 0ms, import 342ms, tests 983ms, environment 0ms)
+
+vitest exit code: 1
+restored: src/oauth/provider.ts identical to the original (5a39f698c2f25dab127bfc45c5dde234aeece1c19d6e0fcd80227c22d5c95603)
+
+== M2: the token endpoint no longer waits for the consent revocation before answering ==
+mutated file: src/oauth/provider.ts (sha256 c2b2de7b1ce017fd587342cc6c5671cb877aa6d67a2d668709d75f97f7799040, original 5a39f698c2f25dab127bfc45c5dde234aeece1c19d6e0fcd80227c22d5c95603)
+$ npx vitest run test/consent-revocation.test.ts
+
+ RUN  v4.1.12 <repo>/of-api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "open_finance_test", schema "public" at "localhost:5462"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > invalidates a token issued before the consumer revokes from the panel 167ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the third party read and terminate its consent through the API 103ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the administrator revoke a consent, with a reason 84ms
+ × test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent when its authorization code is redeemed twice, and the token stops working 101ms
+   → expected 'ACTIVE' to be 'REVOKED' // Object.is equality
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > refuses new tokens on a grant whose consent is no longer active 79ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects the bearer scheme for a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another URL 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another method 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof that is stale 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof signed with a key the token is not bound to 3ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a replayed proof 13ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires the consents scope 54ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > hides other third parties' consents and records the attempt 38ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > stops serving a third party as soon as it is suspended 33ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > lists and filters consents without personal data beyond the subject id 30ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > shows a consent with its evidence and history, and its access history 53ms
+ ✓ test/consent-revocation.test.ts > consent screen protection > does not accept a decision without the anti-forgery token of its own session 29ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent when its authorization code is redeemed twice, and the token stops working
+AssertionError: expected 'ACTIVE' to be 'REVOKED' // Object.is equality
+
+Expected: "REVOKED"
+Received: "ACTIVE"
+
+ ❯ test/consent-revocation.test.ts:155:27
+    153|
+    154|     const detail = await server.consents.get(consentId);
+    155|     expect(detail.status).toBe("REVOKED");
+       |                           ^
+    156|     expect(detail.statusHistory.at(-1)).toMatchObject({
+    157|       fromStatus: "ACTIVE",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  20:11:59
+   Duration  2.42s (transform 147ms, setup 0ms, import 347ms, tests 981ms, environment 0ms)
+
+vitest exit code: 1
+restored: src/oauth/provider.ts identical to the original (5a39f698c2f25dab127bfc45c5dde234aeece1c19d6e0fcd80227c22d5c95603)
+
+== M3: the reference page no longer turns off the hosted-service features ==
+mutated file: src/api-docs.ts (sha256 61cf9d6d8ecad743ba17037db0cf3ae1e4c40140b2dafcd72151cb22c963526d, original 749d455a82ffce7748640c6def72c8355dc7c6d827d49d5fa5af241ce3746e2c)
+$ npx vitest run test/openapi.test.ts
+
+ RUN  v4.1.12 <repo>/of-api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "open_finance_test", schema "public" at "localhost:5462"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+ ✓ test/openapi.test.ts > OpenAPI document > is a valid OpenAPI 3.1 document 57ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents every registered route, and nothing that is not registered 1ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents exactly the authorization server endpoints that discovery publishes 13ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares on each operation the security and scope its middleware enforces 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > reads the enforced scope from the middleware itself 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares only scopes that the authorization server can grant 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > lists every error code the module can emit, with its HTTP status 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > has no catalog code that the source never uses 4ms
+ ✓ test/openapi.test.ts > OpenAPI document > answers errors only through the shared error handler, whose codes are typed by the catalog 2ms
+ ✓ test/openapi.test.ts > served documentation > serves the document as YAML 5ms
+ ✓ test/openapi.test.ts > served documentation > serves the browsable reference and its script from the module itself, under a nonce-based policy 20ms
+ × test/openapi.test.ts > served documentation > turns off the reference's features that depend on Scalar's hosted services 5ms
+   → expected { _integration: 'express', …(3) } to match object { url: '/api/openapi.yaml', …(5) }
+(2 matching properties omitted from actual)
+ ✓ test/openapi.test.ts > served documentation > keeps the pinned bundle within a CSP without 'unsafe-eval': its only Function probe is skipped in jitless mode 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/openapi.test.ts > served documentation > turns off the reference's features that depend on Scalar's hosted services
+AssertionError: expected { _integration: 'express', …(3) } to match object { url: '/api/openapi.yaml', …(5) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "agent": {
+-     "disabled": true,
+-   },
+-   "hideClientButton": true,
+-   "mcp": {
+-     "disabled": true,
+-   },
+-   "showDeveloperTools": "never",
+    "telemetry": false,
+    "url": "/api/openapi.yaml",
+  }
+
+ ❯ test/openapi.test.ts:200:27
+    198|     expect(served).not.toBeNull();
+    199|     const configuration = JSON.parse(served![1]!) as Record<string, un…
+    200|     expect(configuration).toMatchObject({
+       |                           ^
+    201|       url: "/api/openapi.yaml",
+    202|       telemetry: false,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 12 passed (13)
+   Start at  20:12:02
+   Duration  1.65s (transform 138ms, setup 0ms, import 451ms, tests 148ms, environment 0ms)
+
+vitest exit code: 1
+restored: src/api-docs.ts identical to the original (749d455a82ffce7748640c6def72c8355dc7c6d827d49d5fa5af241ce3746e2c)
+
+== M4: a third-party status change is no longer appended to the access log ==
+mutated file: src/registry/third-party-service.ts (sha256 890715d52a9870597adb01b90eab0ed08306c0938cd2276b29863e96c2527604, original 4e9997cd41570e307cc3318a2dec7afc06b2391075f424a258a3ec3c96183ac5)
+$ npx vitest run test/third-party-registry.test.ts
+
+ RUN  v4.1.12 <repo>/of-api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "open_finance_test", schema "public" at "localhost:5462"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+ ✓ test/third-party-registry.test.ts > third-party registration > creates the third party and its application in pending status 120ms
+ ✓ test/third-party-registry.test.ts > third-party registration > accepts a JWKS URI instead of an inline key set 13ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a duplicate tax id 18ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects no key material 3ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects both jwks and jwks_uri 3ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a private key 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects an http redirect URI 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects authorization_code without redirect URIs 4ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects an unsupported grant type 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects an unknown scope 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a NIT with a wrong check digit 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a malformed NIT 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects unknown fields 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects client metadata that the authorization server would not accept 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a body that is not JSON 2ms
+ ✓ test/third-party-registry.test.ts > admin authentication > requires a bearer token 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects the header Bearer wrong-token 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects the header Basic YWRtaW46YWRtaW4= 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects the header Bearer 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects a malformed actor header 1ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > moves through enable, suspend, enable and revoke, recording each change 53ms
+ × test/third-party-registry.test.ts > third-party lifecycle > appends every lifecycle change and application change to the chained access log, with its actor 70ms
+   → expected [ …(7) ] to deeply equal [ …(11) ]
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > lists third parties filtered by status 11ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > requires a reason to suspend or revoke 13ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from pending 9ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from enabled 13ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from revoked 14ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from revoked 18ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > adds applications to a third party but not once it is revoked 17ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > answers 404 for unknown third parties and actions 9ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > generates NITs with valid check digits for the suite 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/third-party-registry.test.ts > third-party lifecycle > appends every lifecycle change and application change to the chained access log, with its actor
+AssertionError: expected [ …(7) ] to deeply equal [ …(11) ]
+
+- Expected
++ Received
+
+@@ -7,19 +7,10 @@
+      null,
+      "pending",
+      "third_party:registration",
+    ],
+    [
+-     "third_party.enabled",
+-     null,
+-     null,
+-     "Documentation verified",
+-     "pending",
+-     "enabled",
+-     "admin:officer-1",
+-   ],
+-   [
+      "consent.requested",
+      "iBPTWI1dba1ENVFdd_c0aC_W",
+      "01a1ec36-0864-7eb1-950e-2d478a603d27",
+      "authorization_request",
+      null,
+@@ -32,36 +23,18 @@
+      "01a1ec36-0864-7eb1-950e-2d478a603d27",
+      "authorized_by_consumer",
+      "requested",
+      "active",
+      "consumer",
+-   ],
+-   [
+-     "third_party.suspended",
+-     null,
+-     null,
+-     "Security review in progress",
+-     "enabled",
+-     "suspended",
+-     "admin:officer-1",
+    ],
+    [
+      "consent.suspended",
+      "iBPTWI1dba1ENVFdd_c0aC_W",
+      "01a1ec36-0864-7eb1-950e-2d478a603d27",
+      "third_party_suspended",
+      "active",
+-     "suspended",
+-     "admin:officer-1",
+-   ],
+-   [
+-     "third_party.reenabled",
+-     null,
+-     null,
+-     "Review closed",
+      "suspended",
+-     "enabled",
+      "admin:officer-1",
+    ],
+    [
+      "consent.reactivated",
+      "iBPTWI1dba1ENVFdd_c0aC_W",
+@@ -76,19 +49,10 @@
+      "O9dm8NvV5VNtXbX-t4zz7hqN",
+      null,
+      null,
+      null,
+      null,
+-     "admin:officer-1",
+-   ],
+-   [
+-     "third_party.revoked",
+-     null,
+-     null,
+-     "Contract terminated",
+-     "enabled",
+-     "revoked",
+      "admin:officer-1",
+    ],
+    [
+      "consent.revoked",
+      "iBPTWI1dba1ENVFdd_c0aC_W",
+
+ ❯ test/third-party-registry.test.ts:175:21
+    173|     });
+    174|     const both = [third.clientId, addedClientId];
+    175|     expect(summary).toEqual([
+       |                     ^
+    176|       ["third_party.registered", third.clientId, null, null, null, "pe…
+    177|       ["third_party.enabled", null, null, "Documentation verified", "p…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 30 passed (31)
+   Start at  20:12:04
+   Duration  1.83s (transform 144ms, setup 0ms, import 343ms, tests 438ms, environment 0ms)
+
+vitest exit code: 1
+restored: src/registry/third-party-service.ts identical to the original (4e9997cd41570e307cc3318a2dec7afc06b2391075f424a258a3ec3c96183ac5)
+

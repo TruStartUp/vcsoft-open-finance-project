@@ -1,0 +1,89 @@
+== M1: the guide no longer mentions the notices for code and refresh token reuse ==
+mutated file: src/pages/public/GuidePage.tsx (sha256 4bb151447342ba0fde55f4937bef320d1dbe20fb8f71193d2837d5ce6c679bb3, original fdf6884cfc47644a56cddbc3ac3823c3ea41a1d6e5b80bdaf02db96b30aec762)
+- aviso de revocación si el módulo revoca el consentimiento porque se presentó dos veces el mismo código de
+- autorización (<code>authorization_code_replay</code>) o un token de refresco ya rotado (
+- <code>refresh_token_replay</code>), aunque
++ aviso de revocación si el módulo revoca el consentimiento, aunque
+$ npx vitest run
+
+ RUN  v4.1.12 <repo>/of-portal
+
+ ✓ test/config.test.ts > portal configuration > accepts only absolute http(s) API URLs and drops trailing slashes 1ms
+ ✓ test/config.test.ts > portal configuration > prefers the runtime config.json and falls back to the build-time URL 3ms
+ ✓ test/nit.test.ts > NIT check digit > matches the API algorithm 1ms
+ ✓ test/nit.test.ts > JWKS parsing > accepts public signing keys and refuses private material 1ms
+ ✓ test/public-pages.test.tsx > public pages > lists the sandbox test consumers from the simulated source 103ms
+ ✓ test/public-pages.test.tsx > public pages > explains when the deployment has no simulated source 10ms
+ ✓ test/public-pages.test.tsx > public pages > links the browsable specification and the consumer panel of the API without duplicating them 36ms
+ × test/public-pages.test.tsx > public pages > renders the integration guide with examples that point to the configured API 29ms
+   → expected '10. Notificaciones firmadasSi registr…' to contain 'authorization_code_replay'
+ ✓ test/public-pages.test.tsx > public pages > shows a not found page for unknown paths 4ms
+ ✓ test/admin-session.test.tsx > admin session > keeps the token only in memory: no storage, no cookie, no URL, and a remount asks again 215ms
+ ✓ test/admin-session.test.tsx > admin session > rejects an invalid token without entering 67ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > lists the pending third parties by default 219ms
+ ✓ test/admin-traceability.test.tsx > access log > pages through the entries and shows when the chain is intact 225ms
+ ✓ test/admin-traceability.test.tsx > access log > says where a broken chain breaks 90ms
+ ✓ test/registration.test.tsx > enablement request form > validates every field before sending anything 288ms
+ ✓ test/registration.test.tsx > enablement request form > rejects malformed JWKS JSON and requires the JWKS URI when that option is chosen 71ms
+ ✓ test/admin-traceability.test.tsx > access log > tells an entry sealed with a key that is no longer configured apart from an alteration 90ms
+ ✓ test/admin-session.test.tsx > admin session > forgets the token when the officer signs out 130ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > enables a pending third party with the admin token and the officer 231ms
+ ✓ test/admin-traceability.test.tsx > access log > sends the filters to the API 135ms
+ ✓ test/admin-session.test.tsx > admin session > goes back to the sign-in form when the API answers 401 122ms
+ ✓ test/admin-session.test.tsx > admin session > validates the officer name before calling the API 109ms
+ ✓ test/admin-traceability.test.tsx > notifications > queues a failed notification again through the retry route 91ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > requires a reason to suspend and to revoke, then sends it 304ms
+ ✓ test/registration.test.tsx > enablement request form > sends the registration and shows the pending third party and its client_id 412ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > shows the API refusal of a lifecycle change 138ms
+ ✓ test/admin-traceability.test.tsx > consents > shows the evidence and history, and revokes with a mandatory reason 222ms
+ ✓ test/admin-traceability.test.tsx > portability requests > lists the requests with the third party name 74ms
+ ✓ test/registration.test.tsx > enablement request form > shows the API validation details next to the field names 354ms
+ ✓ test/registration.test.tsx > enablement request form > explains an already registered tax id and the rate limit 491ms
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 29 passed (30)
+   Start at  21:51:17
+   Duration  2.66s (transform 470ms, setup 793ms, import 765ms, tests 4.27s, environment 4.54s)
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/public-pages.test.tsx > public pages > renders the integration guide with examples that point to the configured API
+AssertionError: expected '10. Notificaciones firmadasSi registr…' to contain 'authorization_code_replay'
+
+- Expected
++ Received
+
+- authorization_code_replay
++ 10. Notificaciones firmadasSi registraste una notification_uri, el módulo te avisa cuando un consentimiento se revoca (por el consumidor o la entidad), vence, se suspende o se reactiva. El aviso es un Security Event Token (RFC 8417) enviado como application/secevent+jwt y firmado con una llave publicada en http://api.test/open-finance/notifications/jwks. No se notifica la terminación que hace el propio tercero. En producción, la URI debe ser https y no puede apuntar a direcciones privadas.El campo reason trae siempre un código de un catálogo fijo, por ejemplo revoked_by_consumer, revoked_by_entity, validity_ended o third_party_suspended. También recibes un aviso de revocación si el módulo revoca el consentimiento, aunque la petición repetida llegue autenticada como tu aplicación: tómalo como señal de que una copia de tus credenciales o tokens pudo filtrarse, revisa tu integración y pide al consumidor que vuelva a autorizar.Verificar una notificaciónCopiarimport { createRemoteJWKSet, jwtVerify } from "jose";
++
++ const moduleKeys = createRemoteJWKSet(new URL("http://api.test/open-finance/notifications/jwks"));
++ const EVENT = "http://api.test/open-finance/events/consent-status-changed";
++
++ // POST to your notification_uri, content-type application/secevent+jwt
++ export async function onConsentEvent(rawBody) {
++   const { payload } = await jwtVerify(rawBody, moduleKeys, {
++     issuer: "http://api.test",
++     audience: clientId,
++     typ: "secevent+jwt",
++   });
++   if (await alreadyProcessed(payload.jti)) return 202; // retries keep the same jti
++   const { consent_id, status, reason, occurred_at } = payload.events[EVENT];
++   // status: revoked | expired | suspended | active (reactivated)
++   return 202; // any 2xx; otherwise the module retries with backoff
++ }
+
+ ❯ test/public-pages.test.tsx:55:116
+     53|     expect(text).toContain('clientCredentials("applications")');
+     54|     const notices = screen.getByRole("region", { name: "10. Notificaci…
+     55|     for (const code of ["authorization_code_replay", "refresh_token_re…
+       |                                                                                                                    ^
+     56|     expect(notices).toContain("token de refresco ya rotado (refresh_to…
+     57|     expect(text).not.toContain("—");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+exit code: 1
+restored: src/pages/public/GuidePage.tsx sha256 fdf6884cfc47644a56cddbc3ac3823c3ea41a1d6e5b80bdaf02db96b30aec762 identical to the original
+result: RED, 1 failing tests
+

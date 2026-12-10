@@ -1,0 +1,63 @@
+$ npm run -s stress -- e7
+
+== Stress run 2026-12-01T01:51:46.805Z: e7 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E7. Revocation while the third party reads at full speed (20 rounds, 8 workers, data source latency 0 ms) ==
+  criteria (fixed before the run): no request sent after the revocation was confirmed returns data; no ALLOWED data.access entry for the consent after its consent.revoked entry; no 5xx; chain intact
+  . round  1: reads: 5285 req, 1173.6 req/s, p50 4.6 ms, p95 15.7 ms, p99 19.6 ms, max 54.4 ms, errors 4257, statuses {"200":1028,"401":4249,"403":8}
+    revocation confirmed in 17 ms; last data response -3 ms after the confirmation; first refusal 22 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  2: reads: 5739 req, 1274.4 req/s, p50 4.3 ms, p95 14.9 ms, p99 16.6 ms, max 27.3 ms, errors 4630, statuses {"200":1109,"401":4622,"403":8}
+    revocation confirmed in 14 ms; last data response -2 ms after the confirmation; first refusal 18 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  3: reads: 5718 req, 1270.1 req/s, p50 4.3 ms, p95 14.6 ms, p99 15.7 ms, max 21.6 ms, errors 4576, statuses {"200":1142,"401":4568,"403":8}
+    revocation confirmed in 15 ms; last data response -2 ms after the confirmation; first refusal 19 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  4: reads: 5610 req, 1246.0 req/s, p50 4.4 ms, p95 15.0 ms, p99 16.8 ms, max 25.7 ms, errors 4507, statuses {"200":1103,"401":4499,"403":8}
+    revocation confirmed in 17 ms; last data response -3 ms after the confirmation; first refusal 21 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  5: reads: 5671 req, 1259.6 req/s, p50 4.4 ms, p95 14.4 ms, p99 15.6 ms, max 22.5 ms, errors 4519, statuses {"200":1152,"401":4511,"403":8}
+    revocation confirmed in 16 ms; last data response -4 ms after the confirmation; first refusal 19 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  6: reads: 5724 req, 1271.3 req/s, p50 4.3 ms, p95 14.8 ms, p99 16.7 ms, max 23.9 ms, errors 4604, statuses {"200":1120,"401":4596,"403":8}
+    revocation confirmed in 18 ms; last data response -3 ms after the confirmation; first refusal 21 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  7: reads: 5633 req, 1251.2 req/s, p50 4.4 ms, p95 14.6 ms, p99 15.7 ms, max 21.7 ms, errors 4500, statuses {"200":1133,"401":4493,"403":7}
+    revocation confirmed in 15 ms; last data response -2 ms after the confirmation; first refusal 16 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  8: reads: 5680 req, 1261.6 req/s, p50 4.4 ms, p95 14.6 ms, p99 17.1 ms, max 26.0 ms, errors 4554, statuses {"200":1126,"401":4547,"403":7}
+    revocation confirmed in 17 ms; last data response -2 ms after the confirmation; first refusal 17 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round  9: reads: 5752 req, 1277.3 req/s, p50 4.3 ms, p95 14.5 ms, p99 15.8 ms, max 22.3 ms, errors 4606, statuses {"200":1146,"401":4598,"403":8}
+    revocation confirmed in 17 ms; last data response -2 ms after the confirmation; first refusal 21 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 10: reads: 5755 req, 1278.2 req/s, p50 4.3 ms, p95 14.4 ms, p99 16.8 ms, max 26.6 ms, errors 4615, statuses {"200":1140,"401":4607,"403":8}
+    revocation confirmed in 16 ms; last data response -2 ms after the confirmation; first refusal 20 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 11: reads: 5653 req, 1255.6 req/s, p50 4.4 ms, p95 14.9 ms, p99 17.0 ms, max 31.9 ms, errors 4545, statuses {"200":1108,"401":4537,"403":8}
+    revocation confirmed in 15 ms; last data response -3 ms after the confirmation; first refusal 21 ms after the revocation was sent; in flight and served 6; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 12: reads: 5473 req, 1215.7 req/s, p50 4.4 ms, p95 16.3 ms, p99 23.2 ms, max 48.2 ms, errors 4478, statuses {"200":995,"401":4471,"403":7}
+    revocation confirmed in 17 ms; last data response -2 ms after the confirmation; first refusal 17 ms after the revocation was sent; in flight and served 6; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 13: reads: 5789 req, 1285.4 req/s, p50 4.2 ms, p95 15.1 ms, p99 16.7 ms, max 23.4 ms, errors 4681, statuses {"200":1108,"401":4674,"403":7}
+    revocation confirmed in 15 ms; last data response -2 ms after the confirmation; first refusal 15 ms after the revocation was sent; in flight and served 6; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 14: reads: 5605 req, 1245.1 req/s, p50 4.4 ms, p95 14.5 ms, p99 15.9 ms, max 22.1 ms, errors 4457, statuses {"200":1148,"401":4449,"403":8}
+    revocation confirmed in 18 ms; last data response -2 ms after the confirmation; first refusal 22 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 15: reads: 5508 req, 1223.6 req/s, p50 4.4 ms, p95 15.1 ms, p99 18.0 ms, max 49.6 ms, errors 4413, statuses {"200":1095,"401":4405,"403":8}
+    revocation confirmed in 16 ms; last data response -2 ms after the confirmation; first refusal 20 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 16: reads: 5627 req, 1249.7 req/s, p50 4.4 ms, p95 14.7 ms, p99 16.5 ms, max 22.7 ms, errors 4494, statuses {"200":1133,"401":4486,"403":8}
+    revocation confirmed in 17 ms; last data response -2 ms after the confirmation; first refusal 21 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 17: reads: 5686 req, 1262.9 req/s, p50 4.3 ms, p95 15.0 ms, p99 16.6 ms, max 24.9 ms, errors 4580, statuses {"200":1106,"401":4573,"403":7}
+    revocation confirmed in 17 ms; last data response -3 ms after the confirmation; first refusal 17 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 18: reads: 5554 req, 1233.4 req/s, p50 4.4 ms, p95 15.2 ms, p99 16.7 ms, max 29.7 ms, errors 4465, statuses {"200":1089,"401":4457,"403":8}
+    revocation confirmed in 19 ms; last data response -3 ms after the confirmation; first refusal 23 ms after the revocation was sent; in flight and served 8; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 19: reads: 5061 req, 1123.6 req/s, p50 4.5 ms, p95 15.4 ms, p99 26.3 ms, max 252.2 ms, errors 4083, statuses {"200":978,"401":4075,"403":8}
+    revocation confirmed in 103 ms; last data response -4 ms after the confirmation; first refusal 114 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+  . round 20: reads: 5572 req, 1237.4 req/s, p50 4.4 ms, p95 15.1 ms, p99 16.7 ms, max 43.7 ms, errors 4478, statuses {"200":1094,"401":4470,"403":8}
+    revocation confirmed in 17 ms; last data response -2 ms after the confirmation; first refusal 21 ms after the revocation was sent; in flight and served 7; sent after the confirmation and served 0; ALLOWED entries after consent.revoked 0
+
+== E7 checks ==
+  . revocation confirmation time: p50 17.0 ms, max 103.0 ms
+  . first refusal after the revocation was sent: p50 20.0 ms, max 114.0 ms
+  . last data response relative to the confirmation (negative = before it): p50 -2.0 ms, max -2.0 ms
+  . refusals after the revocation: {"403 consent_not_active":155,"401 invalid_token":89887}; requests in flight during the revocation that were served: 146
+  PASS no request sent after the revocation was confirmed returned data -> 0
+  PASS no ALLOWED data.access entry follows the consent.revoked entry of its consent -> 0
+  PASS no 5xx -> 0
+  PASS chain intact -> {"checked":263906}
+
+== Result: all checks passed ==
+exit code: 0

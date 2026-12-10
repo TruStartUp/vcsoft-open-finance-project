@@ -1,0 +1,42 @@
+== M1: the reference page no longer loads the setup script ==
+ of-api/src/api-docs.ts | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+ ✓ test/openapi.test.ts > OpenAPI document > is a valid OpenAPI 3.1 document 57ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents every registered route, and nothing that is not registered 1ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents exactly the authorization server endpoints that discovery publishes 15ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares on each operation the security and scope its middleware enforces 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > reads the enforced scope from the middleware itself 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares only scopes that the authorization server can grant 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > lists every error code the module can emit, with its HTTP status 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > has no catalog code that the source never uses 4ms
+ ✓ test/openapi.test.ts > OpenAPI document > answers errors only through the shared error handler, whose codes are typed by the catalog 2ms
+ ✓ test/openapi.test.ts > served documentation > serves the document as YAML 4ms
+ × test/openapi.test.ts > served documentation > serves the browsable reference and its script from the module itself, under a nonce-based policy 4ms
+ ✓ test/openapi.test.ts > served documentation > keeps the pinned bundle within a CSP without 'unsafe-eval': its only Function probe is skipped in jitless mode 14ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/openapi.test.ts > served documentation > serves the browsable reference and its script from the module itself, under a nonce-based policy
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+
+== M2: the setup script no longer turns on jitless mode ==
+ of-api/src/api-docs.ts | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+ ✓ test/openapi.test.ts > OpenAPI document > is a valid OpenAPI 3.1 document 58ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents every registered route, and nothing that is not registered 1ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents exactly the authorization server endpoints that discovery publishes 13ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares on each operation the security and scope its middleware enforces 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > reads the enforced scope from the middleware itself 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares only scopes that the authorization server can grant 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > lists every error code the module can emit, with its HTTP status 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > has no catalog code that the source never uses 4ms
+ ✓ test/openapi.test.ts > OpenAPI document > answers errors only through the shared error handler, whose codes are typed by the catalog 2ms
+ ✓ test/openapi.test.ts > served documentation > serves the document as YAML 5ms
+ × test/openapi.test.ts > served documentation > serves the browsable reference and its script from the module itself, under a nonce-based policy 23ms
+ ✓ test/openapi.test.ts > served documentation > keeps the pinned bundle within a CSP without 'unsafe-eval': its only Function probe is skipped in jitless mode 14ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  test/openapi.test.ts > served documentation > serves the browsable reference and its script from the module itself, under a nonce-based policy
+ Test Files  1 failed (1)
+      Tests  1 failed | 11 passed (12)
+
+== restored: src/api-docs.ts identical to the working tree before the mutations ==
+identical

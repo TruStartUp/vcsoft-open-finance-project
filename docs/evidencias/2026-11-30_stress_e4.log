@@ -1,0 +1,38 @@
+$ npm run -s stress -- e4
+
+== Stress run 2026-12-01T01:50:07.001Z: e4 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E4. Access log chain under sustained load (concurrency 100) and verification of a large chain ==
+  criteria (fixed before the run): sustained >= 200 entries/s with no errors; the chain reaches >= 100000 entries; verifying it takes <= 60 s with an API memory growth <= 150 MiB; chain intact and contiguous; every 200 recorded once
+  . chain before: 211576 entries; target 150000
+  . slice 1: reads: 29942 req, 497.9 req/s, p50 196.8 ms, p95 229.1 ms, p99 255.6 ms, max 362.6 ms, errors 0, statuses {"200":29942}
+    29942 entries appended, 497.9 entries/s
+  . overall: reads: 29942 req, 492.4 req/s, p50 196.8 ms, p95 229.1 ms, p99 255.6 ms, max 362.6 ms, errors 0, statuses {"200":29942}
+  . chain grew from 211576 to 241618 entries: 494.0 entries/s sustained over 60.8 s (includes token refreshes between slices)
+  . sessions waiting for the chain lock: 120 samples, average 7.7, max 9; active sessions average 9.2, max 12
+  . open-finance-api: 119 samples, CPU avg 109.6% max 114.1%, memory first 275.6 MiB, max 279.2 MiB, last 278.2 MiB
+  . open-finance-postgres: 119 samples, CPU avg 40.1% max 56.5%, memory first 192.6 MiB, max 196.8 MiB, last 195.9 MiB
+
+== E4 verification of the whole chain ==
+  . GET /admin/access-log/verify, run 1: 200 in 2.24 s, {"intact":true,"checked":241618}; API memory before 278.2 MiB, peak 279.7 MiB
+  . GET /admin/access-log/verify, run 2: 200 in 2.22 s, {"intact":true,"checked":241618}; API memory before 279.5 MiB, peak 279.5 MiB
+  . GET /admin/access-log/verify, run 3: 200 in 2.25 s, {"intact":true,"checked":241618}; API memory before 278.9 MiB, peak 279.1 MiB
+  . GET /admin/access-log/checkpoint: 200, anchors sequence 241618
+  . POST /admin/access-log/verify with the checkpoint: 200 in 2.21 s, {"intact":true,"checked":241618}; API memory before 277.6 MiB, peak 279.5 MiB
+
+== E4 checks ==
+  PASS no errors under sustained load -> {"200":29942}
+  PASS sustained >= 200 entries/s -> 494.0 entries/s
+  PASS every 200 recorded exactly once, nothing refused recorded as allowed -> {"served_with_entry":29942,"without":0,"refused_with_allowed":0,"duplicated":0}
+  PASS the chain holds at least 100000 entries -> 241618
+  PASS sequences are contiguous (count = max = distinct) -> {"entries":241618,"maxSequence":241618,"distinct":241618}
+  PASS every verification reports the chain intact
+  PASS verification takes <= 60 s -> 2.25 s for 241618 entries (107420 entries/s)
+  PASS API memory growth during verification <= 150 MiB -> 1.9 MiB
+
+== Result: all checks passed ==
+exit code: 0

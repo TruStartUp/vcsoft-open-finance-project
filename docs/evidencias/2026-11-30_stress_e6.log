@@ -1,0 +1,64 @@
+$ npm run -s stress -- e6
+
+== Stress run 2026-12-01T01:53:23.435Z: e6 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E6. Failures: notification receiver, PostgreSQL restart and slow data source ==
+  criteria (fixed before the run): notifications are retried until delivered without losing any and with one delivered record each (repeats on the wire keep the same jti); the API recovers from a PostgreSQL restart by itself, with errors only during the outage, no 200 without its entry and the chain intact and contiguous; a slow source adds its latency without errors, and a source that times out yields 503 data_source_unavailable within the timeout, recorded as refused; no 500 outside the outage
+
+== E6.1 the third party's webhook receiver down, failing, slow, and slower than the timeout ==
+  . notification settings in the running API: timeout 3 s, retry base 2 s, ceiling 8 s, poll 1 s, max attempts 8 (default)
+  . 40 active consents of two third parties whose notification_uri points to the receiver
+  a) receiver down: container stopped, 10 consents revoked by the entity, receiver started 12 s later
+  PASS revocations accepted while the receiver is down
+     outbox while down: {"PENDING attempts=3 network_error":10}
+  PASS nothing is lost or given up while down: every row is pending and retried -> 10
+     delivered 1.2 s after the receiver came back; receiver: {"attempts":10,"accepted":10,"duplicates":0,"rejected":0,"failedOnPurpose":0,"unique":10,"mode":{"delayMs":0,"status":null}}
+  PASS all 10 delivered once the receiver is back, each recorded once in the chain -> 10
+  PASS the receiver got 10 distinct notifications and no duplicate -> {"attempts":10,"accepted":10,"duplicates":0,"rejected":0,"failedOnPurpose":0,"unique":10,"mode":{"delayMs":0,"status":null}}
+  b) receiver answering 503 for 8 s, 5 consents revoked
+     delivered 7.2 s after it recovered; attempts per notification [4,4,4,4,4]; receiver: {"attempts":20,"accepted":5,"duplicates":0,"rejected":0,"failedOnPurpose":15,"unique":5,"mode":{"delayMs":0,"status":null}}
+  PASS 503 answers are retried and every notification ends delivered, recorded once
+  PASS the receiver accepted each notification once -> {"attempts":20,"accepted":5,"duplicates":0,"rejected":0,"failedOnPurpose":15,"unique":5,"mode":{"delayMs":0,"status":null}}
+  c) receiver answering after 2 s (below the 3 s timeout), 5 consents revoked at once
+     all delivered 3.1 s after the revocations (3.0 s of waiting); attempts [1,1,1,1,1]; receiver: {"attempts":5,"accepted":5,"duplicates":0,"rejected":0,"failedOnPurpose":0,"unique":5,"mode":{"delayMs":2000,"status":null}}
+  PASS a slow receiver within the timeout gets each notification on the first attempt
+  d) receiver answering after 5 s (above the 3 s timeout) for 15 s, 3 consents revoked
+     delivered 9.0 s after the receiver sped up; attempts [4,4,4]; receiver: {"attempts":12,"accepted":12,"duplicates":9,"rejected":0,"failedOnPurpose":0,"unique":3,"mode":{"delayMs":0,"status":null}}
+  PASS timeouts are retried until delivered; the outbox and the chain record each notification once
+  PASS the receiver saw only the 3 notifications; repeats carry the same jti, so it can drop them -> {"attempts":12,"accepted":12,"duplicates":9,"rejected":0,"failedOnPurpose":0,"unique":3,"mode":{"delayMs":0,"status":null}}
+  PASS no notification of these third parties is left pending or failed -> 0
+
+== E6.2 PostgreSQL stopped for 10 s and started again while third parties read data (concurrency 10) ==
+  . PostgreSQL stopped 0.3 s after the stop was issued, kept down 10 s, healthy again 5.2 s after starting
+  . answers while the database was down: 4199 req, 414.6 req/s, p50 11.4 ms, p95 16.3 ms, p99 21.2 ms, max 29.2 ms, errors 4199, statuses {"500":4199}
+  . reads: 31169 req, 519.4 req/s, p50 17.5 ms, p95 23.0 ms, p99 30.1 ms, max 5021.8 ms, errors 4467, statuses {"200":26702,"500":4467}
+  . outage from the stop to healthy: 15.6 s; failures from 0.0 s to 10.5 s after the restart began; first success after the last failure at 10.5 s
+  . failures by answer: {"500 internal_error":4467}
+  PASS the API recovered by itself, without being restarted -> {"before":"0 2026-12-01T01:46:26.614115303Z","after":"0 2026-12-01T01:46:26.614115303Z"}
+  PASS failures are confined to the outage: none starting 5 s after the database is healthy
+  PASS while the database is down the API answers at once instead of hanging (p99 < 5 s) -> 21.2 ms
+  PASS /health answers 200 again -> 200
+  PASS every 200 has exactly one ALLOWED entry; no refused request was recorded as served -> {"served_with_entry":26702,"without":0,"refused_with_allowed":0}
+  PASS chain intact after the restart -> {"checked":290735}
+  PASS sequences are contiguous (count = max = distinct) -> {"entries":290735,"maxSequence":290735,"distinct":290735}
+
+== E6.3 slow data source ==
+  PASS API recreated (source answering in 800 ms, no timeout)
+  . source answering in 800 ms, no timeout: reads: 360 req, 22.9 req/s, p50 866.7 ms, p95 900.6 ms, p99 968.5 ms, max 975.6 ms, errors 0, statuses {"200":360}
+  PASS every read answered 200 with the source's latency added -> {"p50":"866.7","p95":"900.6"}
+  PASS /health stays 200: it does not depend on the slow lookups -> 200
+  PASS API recreated (source that would take 3000 ms, with a 1000 ms timeout)
+  . source that would take 3000 ms, with a 1000 ms timeout: reads: 300 req, 19.3 req/s, p50 1026.7 ms, p95 1130.0 ms, p99 1182.1 ms, max 1190.1 ms, errors 300, statuses {"503":300}
+  PASS every read answered 503 data_source_unavailable -> ["503 data_source_unavailable"]
+  PASS each answer came within the timeout plus 300 ms -> {"p50":"1026.7","p99":"1182.1"}
+  PASS each refusal is in the chain as DENIED data_source_unavailable -> {"denied":300,"requests":300}
+  . a token refresh while the source times out: 500 {"error":"server_error","error_description":"oops! something went wrong"}
+  PASS /health stays 200: it does not depend on the slow lookups -> 200
+  PASS API recreated with an immediate source
+
+== Result: all checks passed ==
+exit code: 0

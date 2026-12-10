@@ -1,0 +1,46 @@
+$ docker logs -f open-finance-api > <scratch>/api.log &   # API log captured during the run
+$ STRESS_E6_PARTS=postgres npm run -s stress -- e6
+
+== Stress run 2026-12-01T03:12:41.184Z: e6 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E6. Failures: notification receiver, PostgreSQL restart and slow data source ==
+  criteria (fixed before the run): notifications are retried until delivered without losing any and with one delivered record each (repeats on the wire keep the same jti); the API recovers from a PostgreSQL restart by itself, with errors only during the outage and every one of them 503 database_unavailable with Retry-After, no 200 without its entry and the chain intact and contiguous; a slow source adds its latency without errors, and a source that times out yields 503 data_source_unavailable within the timeout, recorded as refused; no 500 outside the outage
+
+== E6.2 PostgreSQL stopped for 10 s and started again while third parties read data (concurrency 10) ==
+  . PostgreSQL stopped 0.3 s after the stop was issued, kept down 10 s, healthy again 5.2 s after starting
+  . answers while the database was down: 3831 req, 378.4 req/s, p50 13.0 ms, p95 17.2 ms, p99 20.2 ms, max 28.0 ms, errors 3831, statuses {"503":3831}
+  . reads: 30132 req, 502.1 req/s, p50 18.0 ms, p95 22.3 ms, p99 33.1 ms, max 5012.9 ms, errors 4048, statuses {"200":26084,"500":2,"503":4046}
+  . outage from the stop to healthy: 15.6 s; failures from 0.0 s to 10.5 s after the restart began; first success after the last failure at 10.5 s
+  . failures by answer: {"500 internal_error retry-after=none":2,"503 database_unavailable retry-after=5":4046}
+  PASS the API recovered by itself, without being restarted -> {"before":"0 2026-12-01T03:12:14.61797838Z","after":"0 2026-12-01T03:12:14.61797838Z"}
+  PASS failures are confined to the outage: none starting 5 s after the database is healthy
+  PASS while the database is down the API answers at once instead of hanging (p99 < 5 s) -> 20.2 ms
+  FAIL every failure is 503 database_unavailable with Retry-After, never 500 -> {"500 internal_error retry-after=none":2,"503 database_unavailable retry-after=5":4046}
+  PASS /health answers 200 again -> 200
+  PASS every 200 has exactly one ALLOWED entry; no refused request was recorded as served -> {"served_with_entry":26084,"without":0,"refused_with_allowed":0}
+  PASS chain intact after the restart -> {"checked":405365}
+  PASS sequences are contiguous (count = max = distinct) -> {"entries":405365,"maxSequence":405365,"distinct":405365}
+
+== Result: 1 checks failed ==
+
+$ cat <scratch>/extract-500.mjs
+import { readFileSync } from "node:fs";
+const objs = readFileSync(process.argv[2], "utf8").split("\n").flatMap((line) => { try { return [JSON.parse(line)]; } catch { return []; } });
+const statuses = {};
+for (const o of objs) if (o.res?.statusCode) statuses[o.res.statusCode] = (statuses[o.res.statusCode] ?? 0) + 1;
+console.log(`request lines by status: ${JSON.stringify(statuses)}`);
+const ids = new Set(objs.filter((o) => o.res?.statusCode === 500).map((o) => o.reqId ?? o.req?.id));
+for (const o of objs) {
+  if (!ids.has(o.reqId ?? o.req?.id) || !o.err || o.res) continue;
+  const frames = String(o.err.stack ?? "").split("\n").slice(1, 5).map((frame) => frame.trim()).join(" | ");
+  console.log(JSON.stringify({ time: o.time, msg: o.msg, reqId: o.reqId ?? o.req?.id, url: o.req?.url, err: { type: o.err.type, code: o.err.code ?? null, message: o.err.message }, frames }));
+}
+
+$ node <scratch>/extract-500.mjs <scratch>/api.log   # only the requests answered 500: request id, route, error and first stack frames
+request lines by status: {"200":26176,"400":23,"500":2,"503":4048}
+{"time":"2026-12-01T03:12:53.416Z","msg":"unhandled error","reqId":"e6db-mx44g50v-w004-n000512","url":"/open-finance/customer","err":{"type":"Error","code":null,"message":"Client has encountered a connection error and is not queryable"},"frames":"at /app/node_modules/pg/lib/client.js:694:17 | at process.processTicksAndRejections (node:internal/process/task_queues:103:5) | at async PgTransaction.performIO (file:///app/node_modules/@prisma/adapter-pg/dist/index.mjs:645:22) | at async PgTransaction.executeRaw (file:///app/node_modules/@prisma/adapter-pg/dist/index.mjs:634:13)"}
+{"time":"2026-12-01T03:12:53.420Z","msg":"unhandled error","reqId":"e6db-mx44g50v-w002-n000511","url":"/open-finance/products","err":{"type":"Error","code":null,"message":"Client has encountered a connection error and is not queryable"},"frames":"at /app/node_modules/pg/lib/client.js:694:17 | at process.processTicksAndRejections (node:internal/process/task_queues:103:5) | at async PgTransaction.performIO (file:///app/node_modules/@prisma/adapter-pg/dist/index.mjs:645:22) | at async PgTransaction.queryRaw (file:///app/node_modules/@prisma/adapter-pg/dist/index.mjs:595:30)"}

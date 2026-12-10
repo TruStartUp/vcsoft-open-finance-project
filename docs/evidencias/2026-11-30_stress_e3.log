@@ -1,0 +1,40 @@
+$ npm run -s stress -- e3
+
+== Stress run 2026-12-01T01:49:55.363Z: e3 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E3. Concurrency on consents: simultaneous approvals, repeated approvals of one screen, and simultaneous revocations by every actor ==
+  criteria (fixed before the run): no duplicated consent for one authorization session; exactly one REVOKED transition per consent whatever the number of simultaneous revocations; every history is requested -> active -> revoked; at most one notification per consent, only when the consumer or the entity revoked; no 5xx; the grant and its tokens deleted; chain intact without sequence gaps
+  . a new third party for this scenario (ZYTbdGZm...), with its notification_uri on the webhook receiver
+
+== E3.1 60 approval flows at concurrency 30 ==
+  . consents granted: 60; failures: []
+  PASS every approval flow produced a consent -> 60
+  PASS each consent_id is distinct and stored once
+
+== E3.2 the same consent screen approved 5 times at once, 20 screens ==
+  . answers to the 100 submissions: {"redirect with code":20,"page 409":80}; codes redeemed: 20 of 20
+  PASS each authorization session produced exactly one consent -> {"sessions":20,"counts":["1"]}
+  PASS no submission answered 5xx -> {"redirect with code":20,"page 409":80}
+
+== E3.3 60 consents revoked simultaneously by every actor (8 requests per consent, waves of 10 consents), while 30 more approvals run ==
+  . answers: {"consumer panel 303 revocada":37,"consumer panel 303 no-revocable":83,"admin 409 invalid_status_transition":97,"admin 200 ":23,"oauth revocation (access_token) 200":60,"oauth revocation (refresh_token) 200":60,"third party DELETE 409 invalid_status_transition":120}
+  . approvals running at the same time: 30 granted, failures []
+  PASS no revocation request answered 5xx -> {"consumer panel 303 revocada":37,"consumer panel 303 no-revocable":83,"admin 409 invalid_status_transition":97,"admin 200 ":23,"oauth revocation (access_token) 200":60,"oauth revocation (refresh_token) 200":60,"third party DELETE 409 invalid_status_transition":120}
+  PASS the parallel approvals all succeeded -> 30
+  . who revoked each consent: {"consumer (revoked_by_consumer)":37,"admin (Revocación simultánea de la prueba de estrés)":23}
+  PASS exactly one REVOKED transition per consent -> {"consents":60,"revoked_counts":["1"]}
+  PASS every history is none>REQUESTED, REQUESTED>ACTIVE, ACTIVE>REVOKED -> ["none>REQUESTED,REQUESTED>ACTIVE,ACTIVE>REVOKED"]
+  PASS every consent ended REVOKED
+  PASS one notification when the consumer or the entity revoked, none when the third party did -> {"checked":60,"wrong":0}
+  PASS every notification was delivered, with one notification.delivered entry each -> {"delivered":"60","entries":"60","pending":0}
+  PASS no grant, token or code of a revoked consent is left -> 0
+  PASS one consent.revoked entry per consent in the chain
+  PASS chain intact -> {"checked":211576}
+  PASS sequences are contiguous (count = max = distinct) -> {"entries":211576,"maxSequence":211576,"distinct":211576}
+
+== Result: all checks passed ==
+exit code: 0

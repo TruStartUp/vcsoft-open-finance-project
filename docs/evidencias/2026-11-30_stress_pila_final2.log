@@ -1,0 +1,221 @@
+$ git rev-parse --short HEAD
+402c047
+
+$ SEED_DEMO_DATA=false docker compose -f docker-compose.yml -f e2e/stress/docker-compose.stress.yml --progress plain up -d --build
+ Image open-finance-api-tools Building 
+ Image open-finance-api Building 
+ Image open-finance-portal Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.70kB done
+#1 DONE 0.0s
+
+#2 [api internal] load build definition from Dockerfile
+#2 transferring dockerfile: 606B done
+#2 DONE 0.0s
+
+#3 [portal internal] load build definition from Dockerfile
+#3 transferring dockerfile: 536B done
+#3 DONE 0.0s
+
+#4 [portal internal] load metadata for docker.io/library/node:22-alpine
+#4 DONE 0.0s
+
+#5 [api internal] load .dockerignore
+#5 transferring context: 111B done
+#5 DONE 0.0s
+
+#6 [migrate build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#7 [api internal] load build context
+#7 transferring context: 4.46kB done
+#7 DONE 0.0s
+
+#8 [api runtime 6/7] COPY --from=build /app/openapi.yaml ./
+#8 CACHED
+
+#9 [api runtime 3/7] COPY package.json package-lock.json ./
+#9 CACHED
+
+#10 [api runtime 5/7] COPY --from=build /app/dist ./dist
+#10 CACHED
+
+#11 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#11 CACHED
+
+#12 [api build 4/9] COPY prisma ./prisma
+#12 CACHED
+
+#13 [api build 3/9] COPY package.json package-lock.json prisma.config.ts ./
+#13 CACHED
+
+#14 [api build 6/9] COPY tsconfig.json tsconfig.build.json openapi.yaml ./
+#14 CACHED
+
+#15 [api build 8/9] COPY vendor ./vendor
+#15 CACHED
+
+#16 [api build 2/9] WORKDIR /app
+#16 CACHED
+
+#17 [api build 7/9] COPY src ./src
+#17 CACHED
+
+#18 [api build 5/9] RUN npm ci
+#18 CACHED
+
+#19 [api runtime 7/7] COPY --from=build /app/vendor ./vendor
+#19 CACHED
+
+#20 [api build 9/9] RUN npm run build
+#20 CACHED
+
+#21 [api] exporting to image
+#21 exporting layers done
+#21 exporting manifest sha256:d0aad3f1a344abac4c43ad69a7ca4bd9964f96b48a3999ff5d3198eccef0f4f4 done
+#21 exporting config sha256:62ab690e3c24685bc28a04ac443f6359917c0fab93047b638b0db7a529e9d030 done
+#21 exporting attestation manifest sha256:2b0a3ea251eedcaad86136e33b23904e679e4b1746bc85a6e2a18944ea3f6d42 done
+#21 exporting manifest list sha256:d9fdea96aa934dcb7a1c09d1bee95427990adc3566240bc6b1b609a8b0959e9f done
+#21 naming to docker.io/library/open-finance-api:latest done
+#21 unpacking to docker.io/library/open-finance-api:latest done
+#21 DONE 0.1s
+
+#22 [migrate] exporting to image
+#22 exporting layers done
+#22 exporting manifest sha256:950931f50583ab6d0e045507fa2f1cfb5d9a76e2ef50f0807f657591d30e5ec8 done
+#22 exporting config sha256:702277d6f99a72649755fa57dd62343608478b2068ecd044cda31af14f73018f done
+#22 exporting attestation manifest sha256:28088789fab6358a64dc5b95a16c3c186fa0c08e71057862044f527fb683e3af done
+#22 exporting manifest list sha256:04e8a357a49c2834515be5a6c177f4da11a77620cea2a4e5730710c15fbc0353 done
+#22 naming to docker.io/library/open-finance-api-tools:latest done
+#22 unpacking to docker.io/library/open-finance-api-tools:latest done
+#22 DONE 0.1s
+
+#23 [portal internal] load metadata for docker.io/library/nginx:1.30.2-alpine
+#23 ...
+
+#24 [migrate] resolving provenance for metadata file
+#24 DONE 0.0s
+
+#25 [api] resolving provenance for metadata file
+#25 DONE 0.0s
+
+#23 [portal internal] load metadata for docker.io/library/nginx:1.30.2-alpine
+#23 DONE 0.5s
+
+#26 [portal internal] load .dockerignore
+#26 transferring context: 104B done
+#26 DONE 0.0s
+
+#6 [portal build 1/6] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#6 DONE 0.0s
+
+#27 [portal runtime 1/4] FROM docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
+#27 resolve docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898 0.0s done
+#27 DONE 0.0s
+
+#28 [portal internal] load build context
+#28 transferring context: 2.90kB done
+#28 DONE 0.0s
+
+#29 [portal build 3/6] COPY package.json package-lock.json ./
+#29 CACHED
+
+#30 [portal build 6/6] RUN npm run build
+#30 CACHED
+
+#31 [portal runtime 2/4] COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+#31 CACHED
+
+#16 [portal build 2/6] WORKDIR /app
+#16 CACHED
+
+#32 [portal build 4/6] RUN npm ci
+#32 CACHED
+
+#33 [portal build 5/6] COPY . .
+#33 CACHED
+
+#34 [portal runtime 3/4] COPY --chmod=0755 docker/05-portal-config.sh /docker-entrypoint.d/05-portal-config.sh
+#34 CACHED
+
+#35 [portal runtime 4/4] COPY --from=build /app/dist /usr/share/nginx/html
+#35 CACHED
+
+#36 [portal] exporting to image
+#36 exporting layers done
+#36 exporting manifest sha256:7ed25b20efbcf5005ac33aefa83484457c987a2c06f1be50edae59912d78f300 done
+#36 exporting config sha256:2c7dab7c5b2b66509637dfe6f5fda2ae25d3a94a2b6db8d37a173a2d512b63d9 done
+#36 exporting attestation manifest sha256:0651699bb578d1ecab929be593016842afb49d0f5507ed40c5184d59960a3e05 done
+#36 exporting manifest list sha256:4f064d0efa7d3f301d5e98613c7123298d1d868dca19f8abf0f9bf68e33aab21 done
+#36 naming to docker.io/library/open-finance-portal:latest done
+#36 unpacking to docker.io/library/open-finance-portal:latest done
+#36 DONE 0.0s
+
+#37 [portal] resolving provenance for metadata file
+#37 DONE 0.0s
+ Image open-finance-api-tools Built 
+ Image open-finance-api Built 
+ Image open-finance-portal Built 
+ Container open-finance-postgres Recreate 
+ Container open-finance-postgres Recreated 
+ Container open-finance-migrate-1 Recreate 
+ Container open-finance-migrate-1 Recreated 
+ Container open-finance-api Recreate 
+ Container open-finance-api Recreated 
+ Container open-finance-postgres Starting 
+ Container open-finance-postgres Started 
+ Container open-finance-postgres Waiting 
+ Container open-finance-postgres Healthy 
+ Container open-finance-migrate-1 Starting 
+ Container open-finance-migrate-1 Started 
+ Container open-finance-migrate-1 Waiting 
+ Container open-finance-migrate-1 Exited 
+ Container open-finance-api Starting 
+ Container open-finance-api Started 
+ Container open-finance-api Waiting 
+ Container open-finance-api Healthy 
+ Container open-finance-portal Starting 
+ Container open-finance-portal Started 
+exit 0
+
+$ docker compose -f docker-compose.yml -f e2e/stress/docker-compose.stress.yml ps -a
+NAME                     IMAGE                                                                     STATUS
+open-finance-api         open-finance-api                                                          Up 10 seconds (healthy)
+open-finance-migrate-1   open-finance-api-tools                                                    Exited (0) 11 seconds ago
+open-finance-portal      sha256:c3ffccb281f177397718a3ca2537bc5ccb27676e0e3f727ceb4f38cdd1982464   Up 5 seconds (health: starting)
+open-finance-postgres    postgres:16-alpine                                                        Up 17 seconds (healthy)
+
+$ docker inspect -f '{{range .Mounts}}{{.Name}} -> {{.Destination}}{{end}}' open-finance-postgres
+open-finance_open-finance-stress-postgres-data -> /var/lib/postgresql/data
+
+$ docker compose logs migrate
+migrate-1  | 
+migrate-1  | 5 migrations found in prisma/migrations
+migrate-1  | 
+migrate-1  | 
+migrate-1  | No pending migrations to apply.
+migrate-1  | demo seed skipped
+
+$ cd e2e && npm run -s receiver:up
+ Container open-finance-e2e-receiver Creating 
+ Container open-finance-e2e-receiver Created 
+ Container open-finance-e2e-receiver Starting 
+ Container open-finance-e2e-receiver Started 
+ Container open-finance-e2e-receiver Waiting 
+ Container open-finance-e2e-receiver Healthy 
+
+$ API settings that are not secrets
+NODE_ENV=development
+RATE_LIMIT_REGISTRATION_MAX=100000
+RATE_LIMIT_CONSUMER_LOGIN_MAX=100000
+NOTIFICATION_RETRY_BASE_SECONDS=2
+NOTIFICATION_RETRY_MAX_SECONDS=8
+NOTIFICATION_TIMEOUT_SECONDS=3
+NOTIFICATION_POLL_INTERVAL_SECONDS=1
+SIMULATED_SOURCE_LATENCY_MS=0
+SIMULATED_SOURCE_TIMEOUT_MS=0
+
+$ curl -s http://localhost:$API_PORT/health
+{"status":"ok","checks":{"database":"ok","customer_data_source":"ok"},"data_source":"simulated"}

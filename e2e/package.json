@@ -1,0 +1,25 @@
+{
+  "name": "of-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end walkthrough of the open finance module against the running stack, acting as a real third party, plus a real-browser check",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "walkthrough": "tsx --env-file=.env src/walkthrough.ts",
+    "browser": "tsx --env-file=.env src/browser-check.ts",
+    "receiver:up": "docker compose --env-file .env up -d --wait",
+    "receiver:down": "docker compose --env-file .env down",
+    "typecheck": "tsc --noEmit",
+    "stress": "tsx --env-file=.env stress/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "jose": "6.2.14",
+    "playwright": "1.64.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

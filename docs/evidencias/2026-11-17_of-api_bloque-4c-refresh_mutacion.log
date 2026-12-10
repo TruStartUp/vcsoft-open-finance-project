@@ -1,0 +1,80 @@
+== M5: the revocation endpoint no longer terminates the consent when a refresh token is revoked ==
+mutated file: src/oauth/provider.ts (sha256 020f58ca970990726900c6a685e1fb4f75a347373d0ae6352b3af8d6565ebeb6, original 9e84416fcc82a87875965eb340470c88d651f7492efa5282885434871b540fe6)
+$ npx vitest run test/consent-revocation.test.ts
+
+ RUN  v4.1.12 <repo>/of-api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "open_finance_test", schema "public" at "localhost:5462"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > invalidates a token issued before the consumer revokes from the panel 162ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the third party read and terminate its consent through the API 108ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the administrator revoke a consent, with a reason 84ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent when its authorization code is redeemed twice, and the token stops working 128ms
+ × test/consent-revocation.test.ts > revocation with immediate effect > terminates the consent when the third party revokes its refresh token, without notifying it 89ms
+   → expected 'ACTIVE' to be 'REVOKED' // Object.is equality
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > refuses new tokens on a grant whose consent is no longer active 69ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects the bearer scheme for a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another URL 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another method 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof that is stale 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof signed with a key the token is not bound to 3ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a replayed proof 14ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires the consents scope 71ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > hides other third parties' consents and records the attempt 46ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > stops serving a third party as soon as it is suspended 30ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > lists and filters consents without personal data beyond the subject id 30ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > shows a consent with its evidence and history, and its access history 53ms
+ ✓ test/consent-revocation.test.ts > consent screen protection > does not accept a decision without the anti-forgery token of its own session 30ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/consent-revocation.test.ts > revocation with immediate effect > terminates the consent when the third party revokes its refresh token, without notifying it
+AssertionError: expected 'ACTIVE' to be 'REVOKED' // Object.is equality
+
+Expected: "REVOKED"
+Received: "ACTIVE"
+
+ ❯ test/consent-revocation.test.ts:205:27
+    203|
+    204|     const detail = await server.consents.get(consentId);
+    205|     expect(detail.status).toBe("REVOKED");
+       |                           ^
+    206|     expect(detail.statusHistory.at(-1)).toMatchObject({
+    207|       fromStatus: "ACTIVE",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 19 passed (20)
+   Start at  20:15:58
+   Duration  2.58s (transform 148ms, setup 0ms, import 351ms, tests 1.14s, environment 0ms)
+
+vitest exit code: 1
+restored: src/oauth/provider.ts identical to the original (9e84416fcc82a87875965eb340470c88d651f7492efa5282885434871b540fe6)
+

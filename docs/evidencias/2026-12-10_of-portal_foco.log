@@ -1,0 +1,106 @@
+# Foco visible en modo claro (#f2a900 -> #b36b00), base 711d276 + árbol
+## of-portal: npm test
+
+> of-portal@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <repo>/of-portal
+
+ ✓ test/styles.test.ts > stylesheet colour schemes > follows the system preference with a dark block that redefines every colour 1ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > uses only the variables for colours outside their definitions 1ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the light scheme 0ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the dark scheme 1ms
+ ✓ test/nit.test.ts > NIT check digit > matches the API algorithm 4ms
+ ✓ test/nit.test.ts > JWKS parsing > accepts public signing keys and refuses private material 1ms
+ ✓ test/config.test.ts > portal configuration > accepts only absolute http(s) API URLs and drops trailing slashes 4ms
+ ✓ test/config.test.ts > portal configuration > prefers the runtime config.json and falls back to the build-time URL 7ms
+ ✓ test/public-pages.test.tsx > public pages > lists the sandbox test consumers from the simulated source 129ms
+ ✓ test/public-pages.test.tsx > public pages > explains when the deployment has no simulated source 11ms
+ ✓ test/public-pages.test.tsx > public pages > links the browsable specification and the consumer panel of the API without duplicating them 38ms
+ ✓ test/public-pages.test.tsx > public pages > renders the integration guide with examples that point to the configured API 25ms
+ ✓ test/public-pages.test.tsx > public pages > shows a not found page for unknown paths 4ms
+ ✓ test/admin-session.test.tsx > admin session > keeps the token only in memory: no storage, no cookie, no URL, and a remount asks again 245ms
+ ✓ test/admin-session.test.tsx > admin session > rejects an invalid token without entering 72ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > lists the pending third parties by default 255ms
+ ✓ test/admin-traceability.test.tsx > access log > pages through the entries and shows when the chain is intact 256ms
+ ✓ test/registration.test.tsx > enablement request form > validates every field before sending anything 326ms
+ ✓ test/registration.test.tsx > enablement request form > rejects malformed JWKS JSON and requires the JWKS URI when that option is chosen 73ms
+ ✓ test/admin-traceability.test.tsx > access log > says where a broken chain breaks 102ms
+ ✓ test/admin-traceability.test.tsx > access log > tells an entry sealed with a key that is no longer configured apart from an alteration 96ms
+ ✓ test/admin-session.test.tsx > admin session > forgets the token when the officer signs out 141ms
+ ✓ test/admin-session.test.tsx > admin session > goes back to the sign-in form when the API answers 401 128ms
+ ✓ test/admin-traceability.test.tsx > access log > sends the filters to the API 148ms
+ ✓ test/admin-session.test.tsx > admin session > validates the officer name before calling the API 131ms
+ ✓ test/admin-traceability.test.tsx > notifications > queues a failed notification again through the retry route 133ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > enables a pending third party with the admin token and the officer 246ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > requires a reason to suspend and to revoke, then sends it 356ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > shows the API refusal of a lifecycle change 148ms
+ ✓ test/admin-traceability.test.tsx > consents > shows the evidence and history, and revokes with a mandatory reason 246ms
+ ✓ test/admin-traceability.test.tsx > portability requests > lists the requests with the third party name 94ms
+ ✓ test/registration.test.tsx > enablement request form > sends the registration and shows the pending third party and its client_id 475ms
+ ✓ test/registration.test.tsx > enablement request form > shows the API validation details next to the field names 444ms
+ ✓ test/registration.test.tsx > enablement request form > explains an already registered tax id and the rate limit 423ms
+
+ Test Files  8 passed (8)
+      Tests  34 passed (34)
+   Start at  10:38:39
+   Duration  3.30s (transform 935ms, setup 1.35s, import 1.40s, tests 4.77s, environment 7.66s)
+
+
+## Mutación: --focus claro vuelve a #f2a900 en of-portal/src/styles.css (npx vitest run test/styles.test.ts; restaurado)
+
+ RUN  v4.1.12 <repo>/of-portal
+
+ ✓ test/styles.test.ts > stylesheet colour schemes > follows the system preference with a dark block that redefines every colour 1ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > uses only the variables for colours outside their definitions 0ms
+ × test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the light scheme 4ms
+   → expected [ …(3) ] to deeply equal []
+ ✓ test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the dark scheme 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the light scheme
+AssertionError: expected [ …(3) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "bg": "bg",
++     "fg": "focus",
++     "min": 3,
++     "ratio": 2.00944709639797,
++   },
++   {
++     "bg": "surface",
++     "fg": "focus",
++     "min": 3,
++     "ratio": 2.00944709639797,
++   },
++   {
++     "bg": "soft",
++     "fg": "focus",
++     "min": 3,
++     "ratio": 1.8560436874660813,
++   },
++ ]
+
+ ❯ test/styles.test.ts:72:22
+     70|       ...CONTROL_BORDER_PAIRS.map(([fg, bg]) => ({ fg, bg, ratio: cont…
+     71|     ].filter((pair) => !(pair.ratio >= pair.min));
+     72|     expect(failures).toEqual([]);
+       |                      ^
+     73|   });
+     74| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 passed (4)
+   Start at  10:37:56
+   Duration  626ms (transform 18ms, setup 89ms, import 9ms, tests 6ms, environment 427ms)
+

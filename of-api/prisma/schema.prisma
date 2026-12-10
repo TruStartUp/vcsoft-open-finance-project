@@ -1,0 +1,270 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ThirdPartyStatus {
+  PENDING
+  ENABLED
+  SUSPENDED
+  REVOKED
+}
+
+enum ApplicationStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum ConsentStatus {
+  REQUESTED
+  ACTIVE
+  REJECTED
+  REVOKED
+  EXPIRED
+  SUSPENDED
+}
+
+enum ConsentChannel {
+  MODULE_WEB
+  ENTITY_CHANNEL
+}
+
+enum AccessOutcome {
+  ALLOWED
+  DENIED
+}
+
+enum PortabilityRequestStatus {
+  INFORMATION_DELIVERED
+  REJECTED
+}
+
+enum NotificationStatus {
+  PENDING
+  DELIVERED
+  FAILED
+}
+
+model ThirdParty {
+  id                  String                   @id @default(uuid(7)) @db.Uuid
+  legalName           String                   @map("legal_name")
+  taxId               String                   @unique @map("tax_id")
+  contactEmail        String                   @map("contact_email")
+  status              ThirdPartyStatus         @default(PENDING)
+  statusReason        String?                  @map("status_reason")
+  statusChangedAt     DateTime                 @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  createdAt           DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(3)
+  applications        Application[]
+  statusHistory       ThirdPartyStatusChange[]
+  consents            Consent[]
+  portabilityRequests PortabilityRequest[]
+
+  @@index([status])
+  @@map("third_parties")
+}
+
+model ThirdPartyStatusChange {
+  id           String            @id @default(uuid(7)) @db.Uuid
+  thirdPartyId String            @map("third_party_id") @db.Uuid
+  fromStatus   ThirdPartyStatus? @map("from_status")
+  toStatus     ThirdPartyStatus  @map("to_status")
+  reason       String?
+  actor        String
+  occurredAt   DateTime          @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  thirdParty   ThirdParty        @relation(fields: [thirdPartyId], references: [id], onDelete: Restrict)
+
+  @@index([thirdPartyId, occurredAt])
+  @@map("third_party_status_changes")
+}
+
+model Application {
+  id              String                @id @default(uuid(7)) @db.Uuid
+  thirdPartyId    String                @map("third_party_id") @db.Uuid
+  clientId        String                @unique @map("client_id")
+  name            String
+  status          ApplicationStatus     @default(ACTIVE)
+  redirectUris    String[]              @map("redirect_uris")
+  grantTypes      String[]              @map("grant_types")
+  scope           String
+  jwks            Json?
+  jwksUri         String?               @map("jwks_uri")
+  notificationUri String?               @map("notification_uri")
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  thirdParty      ThirdParty            @relation(fields: [thirdPartyId], references: [id], onDelete: Restrict)
+  consents        Consent[]
+  notifications   ConsentNotification[]
+
+  @@index([thirdPartyId])
+  @@map("applications")
+}
+
+model Consent {
+  id                   String                @id @default(uuid(7)) @db.Uuid
+  subjectId            String                @map("subject_id")
+  thirdPartyId         String                @map("third_party_id") @db.Uuid
+  applicationId        String?               @map("application_id") @db.Uuid
+  purpose              String
+  purposeDescription   String                @map("purpose_description")
+  dataCategories       String[]              @map("data_categories")
+  validFrom            DateTime?             @map("valid_from") @db.Timestamptz(3)
+  validUntil           DateTime              @map("valid_until") @db.Timestamptz(3)
+  status               ConsentStatus         @default(REQUESTED)
+  statusChangedAt      DateTime              @default(now()) @map("status_changed_at") @db.Timestamptz(3)
+  authorizationDetails Json                  @map("authorization_details")
+  grantId              String?               @unique @map("grant_id")
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(3)
+  thirdParty           ThirdParty            @relation(fields: [thirdPartyId], references: [id], onDelete: Restrict)
+  application          Application?          @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  evidence             ConsentEvidence?
+  statusHistory        ConsentStatusChange[]
+  portabilityRequests  PortabilityRequest[]
+  notifications        ConsentNotification[]
+
+  @@index([subjectId, status])
+  @@index([thirdPartyId, status])
+  @@index([status, validUntil])
+  @@index([thirdPartyId, createdAt])
+  @@map("consents")
+}
+
+model ConsentEvidence {
+  consentId        String         @id @map("consent_id") @db.Uuid
+  capturedAt       DateTime       @map("captured_at") @db.Timestamptz(3)
+  channel          ConsentChannel
+  termsVersion     String         @map("terms_version")
+  presented        Json
+  sessionReference String?        @unique @map("session_reference")
+  userAgent        String?        @map("user_agent")
+  ipAddress        String?        @map("ip_address")
+  consent          Consent        @relation(fields: [consentId], references: [id], onDelete: Restrict)
+
+  @@map("consent_evidence")
+}
+
+model ConsentStatusChange {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  consentId    String               @map("consent_id") @db.Uuid
+  fromStatus   ConsentStatus?       @map("from_status")
+  toStatus     ConsentStatus        @map("to_status")
+  reason       String?
+  actor        String
+  occurredAt   DateTime             @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  consent      Consent              @relation(fields: [consentId], references: [id], onDelete: Restrict)
+  notification ConsentNotification?
+
+  @@index([consentId, occurredAt])
+  @@map("consent_status_changes")
+}
+
+model PortabilityRequest {
+  id              String                   @id @db.Uuid
+  consentId       String                   @map("consent_id") @db.Uuid
+  thirdPartyId    String                   @map("third_party_id") @db.Uuid
+  subjectId       String                   @map("subject_id")
+  consumerLoanId  String                   @map("consumer_loan_id")
+  status          PortabilityRequestStatus
+  reason          String?
+  exchangeProfile String                   @map("exchange_profile")
+  requestId       String?                  @map("request_id")
+  requestedAt     DateTime                 @map("requested_at") @db.Timestamptz(3)
+  consent         Consent                  @relation(fields: [consentId], references: [id], onDelete: Restrict)
+  thirdParty      ThirdParty               @relation(fields: [thirdPartyId], references: [id], onDelete: Restrict)
+
+  @@index([consentId])
+  @@index([thirdPartyId, requestedAt])
+  @@index([subjectId, requestedAt])
+  @@map("portability_requests")
+}
+
+model ConsentNotification {
+  id                 String              @id @db.Uuid
+  consentId          String              @map("consent_id") @db.Uuid
+  statusChangeId     String              @unique @map("status_change_id") @db.Uuid
+  applicationId      String              @map("application_id") @db.Uuid
+  consentStatus      ConsentStatus       @map("consent_status")
+  reason             String?
+  occurredAt         DateTime            @map("occurred_at") @db.Timestamptz(3)
+  status             NotificationStatus  @default(PENDING)
+  attempts           Int                 @default(0)
+  nextAttemptAt      DateTime            @map("next_attempt_at") @db.Timestamptz(3)
+  lockedUntil        DateTime?           @map("locked_until") @db.Timestamptz(3)
+  lastAttemptAt      DateTime?           @map("last_attempt_at") @db.Timestamptz(3)
+  lastResponseStatus Int?                @map("last_response_status")
+  lastError          String?             @map("last_error")
+  deliveredAt        DateTime?           @map("delivered_at") @db.Timestamptz(3)
+  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+  consent            Consent             @relation(fields: [consentId], references: [id], onDelete: Restrict)
+  statusChange       ConsentStatusChange @relation(fields: [statusChangeId], references: [id], onDelete: Restrict)
+  application        Application         @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@index([consentId])
+  @@map("consent_notifications")
+}
+
+model AccessLogEntry {
+  sequence       BigInt        @id
+  id             String        @unique @default(uuid(7)) @db.Uuid
+  occurredAt     DateTime      @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  eventType      String        @map("event_type")
+  outcome        AccessOutcome
+  thirdPartyId   String?       @map("third_party_id") @db.Uuid
+  clientId       String?       @map("client_id")
+  consentId      String?       @map("consent_id") @db.Uuid
+  subjectId      String?       @map("subject_id")
+  resource       String?
+  dataCategories String[]      @map("data_categories")
+  reason         String?
+  requestId      String?       @map("request_id")
+  details        Json?
+  previousHash   String?       @map("previous_hash")
+  keyId          String        @map("key_id")
+  hash           String        @unique
+
+  @@index([consentId])
+  @@index([thirdPartyId, occurredAt])
+  @@index([subjectId, occurredAt])
+  @@index([eventType, occurredAt])
+  @@map("access_log")
+}
+
+model OidcPayload {
+  type       String
+  id         String
+  payload    Json
+  grantId    String?   @map("grant_id")
+  userCode   String?   @map("user_code")
+  uid        String?
+  clientId   String?   @map("client_id")
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz(3)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@id([type, id])
+  @@index([grantId])
+  @@index([uid])
+  @@index([userCode])
+  @@index([clientId])
+  @@index([expiresAt])
+  @@map("oidc_payloads")
+}
+
+model RateLimitCounter {
+  bucket      String
+  windowStart DateTime @map("window_start") @db.Timestamptz(3)
+  hits        Int
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(3)
+
+  @@id([bucket, windowStart])
+  @@index([expiresAt])
+  @@map("rate_limit_counters")
+}

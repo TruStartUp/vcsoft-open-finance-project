@@ -1,0 +1,371 @@
+
+== Open finance module, end-to-end walkthrough (run 20261118T011719) ==
+started 2026-11-18T01:17:19.469Z
+API http://localhost:3070, portal http://localhost:3071, receiver 127.0.0.1:3072, repository <repo>
+secrets (keys, tokens, admin token) are never printed; tokens appear as a short prefix
+
+[0] Preflight: the stack answers and publishes its security profile
+      proves: the walkthrough talks to the running stack exactly as an outside party would, starting from discovery
+      PASS API /health -> {"status":"ok","checks":{"database":"ok","customer_data_source":"ok"},"data_source":"simulated"}
+      PASS portal /healthz -> ok
+      PASS issuer -> http://localhost:3070/oauth
+      PASS PAR is required
+      PASS client authentication -> ["private_key_jwt"]
+      PASS PKCE methods -> ["S256"]
+      PASS DPoP algorithms -> ["ES256","PS256"]
+      PASS authorization_details types -> ["customer_data_access"]
+
+[1.1] Section 7.1: a new third party requests enablement through the public route
+      proves: anyone can apply, with public keys only; the third party starts pending and gets its client_id
+      . generated a PS256 key for client authentication (kid a3cc8147) and an ES256 key for DPoP; private parts stay with the third party
+      PASS POST /registry/third-parties answers 201
+      PASS the third party starts pending -> pending
+      PASS its first application has a client_id -> YH2S70D2Wd9SmI2sY2uShCTy
+      PASS token endpoint authentication -> private_key_jwt
+      PASS the stored JWKS holds no private members
+      . third party 01a1ec3a, NIT 935175778-4, client_id YH2S70D2Wd9SmI2sY2uShCTy
+
+[1.2] Section 7.1: a token request before enablement fails with the right reason
+      proves: the authorization server only knows enabled third parties: a pending one gets the standard invalid_client, and the reason is recorded on the server
+      PASS client_credentials is refused with 401 invalid_client -> {"status":401,"error":"invalid_client","error_description":"client authentication failed"}
+      PASS a pushed authorization request is refused the same way -> {"status":401,"error":"invalid_client"}
+      . API log entries for this client: grant.error:third_party_pending, pushed_authorization_request.error:third_party_pending
+      PASS the API log records third_party_pending for both refusals
+
+[1.3] Section 7.1: the administrator enables the third party with the admin token
+      proves: only the entity enables a third party, the decision is attributed to an officer and kept in the status history
+      PASS without the admin token the admin API answers 401 -> admin_token_missing
+      PASS the pending list includes the new third party -> 1 pending
+      PASS POST /admin/third-parties/:id/enable answers 200 -> {"status":"enabled","status_reason":"Documentación revisada en el recorrido de punta a punta"}
+      PASS the history shows pending -> enabled by the officer -> ["(none)->pending by third_party:registration","pending->enabled by admin:funcionario.recorrido"]
+
+[1.4] Section 7.1: credentials work once enabled, and the sandbox offers test consumers
+      proves: the same keys that were refused now get a DPoP-bound token; the third party tries its integration against simulated data
+      PASS client_credentials token with the applications scope -> {"status":200,"token_type":"DPoP","scope":"applications","access_token":"l7cfZTcC... (43 chars)"}
+      PASS GET /open-finance/application shows the third party enabled -> {"status":200,"third_party_status":"enabled","client_id":"YH2S70D2Wd9SmI2sY2uShCTy"}
+      PASS the sandbox runs on the simulated data source -> simulated
+      PASS a test consumer with deposit accounts and consumer loans is available -> {"document":"CE ***052","deposit_accounts":1,"consumer_loans":3}
+
+[2.1] Section 7.2, product data consent: pushed authorization request (PAR) with PKCE, private_key_jwt and DPoP
+      proves: the third party asks for a consent through the back channel, authenticated with its own key, with the consent expressed as authorization_details
+      . authorization_details: [{"type":"customer_data_access","actions":["read"],"datatypes":["deposit_accounts","consumer_loans"],"purpose":"personal_finance_management","purpose_description":"Mostrarte en un solo lugar tus cuentas y créditos de consumo","expires_at":"2027-02-16T01:17:20Z"}]
+      PASS PAR accepted -> {"status":201,"request_uri":"urn:ietf:params:oauth:request_... (77 chars)","expires_in":60}
+
+[2.2] Section 7.2, product data consent: the consumer signs in and approves on the real consent screen
+      proves: consent is prior, express and informed: the screen shows who asks, which data, what for and until when, and only an explicit action authorizes
+      . redirects followed: /interaction/s55ITT...
+      PASS the authorization request lands on the simulated sign-in -> /interaction/s55ITT...
+      . consumer signs in with CE ***052
+      PASS the sign-in form carries an anti-forgery token -> tKRvew... (43 chars)
+      PASS the consent screen is shown -> /interaction/NfQ-fw...
+      PASS the screen is served with a restrictive CSP and no-store -> default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'
+      PASS it names the third party, its NIT and its application
+      . data categories shown: Cuentas y depósitos | Créditos de consumo y sus condiciones
+      PASS it lists one plain-language entry per requested category -> 2
+      PASS it shows the purpose description
+      PASS it shows the validity end the third party requested -> 2027-02-16T01:17:20.000Z
+      PASS it shows no personal data of the consumer
+      PASS both actions exist: Autorizar and No autorizar
+      PASS approving redirects back to the third party -> ["/oauth/auth/NfQ-fw...","https://app.comparador.example/callback"]
+      PASS state is returned unchanged -> DICSolHlFxehJvlS
+      PASS iss identifies the authorization server (RFC 9207) -> http://localhost:3070/oauth
+      PASS an authorization code is returned -> wDgzl679... (43 chars)
+
+[2.3] Section 7.2, product data consent: code exchange for a DPoP-bound token
+      proves: the code only becomes a token for the client that pushed the request, with its PKCE verifier and the same DPoP key
+      PASS token endpoint answers 200
+      PASS token_type is DPoP and lives 5 minutes -> {"token_type":"DPoP","expires_in":300}
+      . access_token WD8AC4og... (43 chars), refresh_token SmEjQhLQ... (43 chars), scope "customer_data consents"
+      PASS a refresh token is issued (offline_access with prompt=consent)
+      PASS the token carries the approved authorization_details with its consent_id -> {"consent_id":"01a1ec3a-d310-77e9-bb24-fa7a37a1166d","datatypes":["deposit_accounts","consumer_loans"],"purpose":"personal_finance_management"}
+      PASS approved categories are exactly the requested ones -> ["deposit_accounts","consumer_loans"]
+
+[2.4] Section 7.2: the third party reads back the active consent
+      proves: the consent manager answers the third party with an active authorization and its terms
+      PASS GET /open-finance/consents/:id answers 200 -> 200
+      PASS status, purpose and categories -> ["active","personal_finance_management",["deposit_accounts","consumer_loans"]]
+      PASS validity end -> 2027-02-16T01:17:20.000Z
+
+[3.1] Section 7.3: the third party reads the consented product data
+      proves: data leaves the module only under an active consent, through the adaptation layer, and only the consented categories
+      PASS GET /open-finance/products answers 200 -> 200
+      PASS served by the exchange profile -> base-0.1
+      PASS meta names the consent -> 01a1ec3a-d310-77e9-bb24-fa7a37a1166d
+      PASS only the consented categories come back -> ["consumer_loans","deposit_accounts"]
+      PASS deposit accounts and consumer loans of the test consumer -> {"deposit_accounts":1,"consumer_loans":3,"loan_statuses":["current","current","current"]}
+      PASS one loan is still outstanding (it will be the portability candidate) -> {"consumer_loan_id":"349036a7","product":"payroll","status":"current"}
+      PASS the loan detail includes its conditions -> {"status":200,"rate_type":"fixed","term_months":42}
+
+[3.2] Section 7.3: requests outside the consent or without the bound key are refused
+      proves: a category the consumer did not consent to is refused with its code, and the token is useless without the third party's DPoP key
+      PASS GET /open-finance/customer answers 403 data_category_not_consented -> {"status":403,"error":"data_category_not_consented","details":{"requested":["customer_profile"],"consented":["deposit_accounts","consumer_loans"],"missing":["customer_profile"]}}
+      PASS a request within the consent still works -> 200
+      PASS replaying a used DPoP proof answers 401 invalid_dpop_proof -> {"status":401,"error":"invalid_dpop_proof","description":"DPoP proof was already used"}
+      PASS the same token with someone else's DPoP key answers 401 invalid_token -> {"status":401,"error":"invalid_token","description":"The access token is not bound to this DPoP key"}
+      PASS the token as a plain Bearer token answers 401 -> invalid_token
+
+[3.3] Section 7.3: every access and refusal is in the access log
+      proves: traceability: who accessed what, when and under which consent, including the refused attempt
+      . #168 consent.requested allowed (authorization_request)
+      . #169 consent.granted allowed (authorized_by_consumer)
+      . #170 token.issued allowed
+      . #171 consent.read allowed
+      . #172 data.access allowed GET /open-finance/products
+      . #173 data.access allowed GET /open-finance/products/consumer-loans/:loanId
+      . #174 data.access denied (data_category_not_consented) GET /open-finance/customer
+      . #175 data.access allowed GET /open-finance/products
+      PASS consent.requested and consent.granted
+      PASS token.issued for the authorization code
+      PASS consent.read by the third party
+      PASS data.access allowed for GET /open-finance/products with both categories
+      PASS data.access allowed for the loan detail
+      PASS data.access denied for GET /open-finance/customer with data_category_not_consented
+      PASS every entry names this third party -> 8
+
+[4.1.1] Section 7.5, portability consent: pushed authorization request (PAR) with PKCE, private_key_jwt and DPoP
+      proves: the third party asks for a consent through the back channel, authenticated with its own key, with the consent expressed as authorization_details
+      . authorization_details: [{"type":"customer_data_access","actions":["read"],"datatypes":["consumer_loans","consumer_loan_portability"],"purpose":"credit_portability_assessment","purpose_description":"Estudiar el traslado de tu crédito de consumo a nuestra entidad","expires_at":"2026-12-18T01:17:20Z"}]
+      PASS PAR accepted -> {"status":201,"request_uri":"urn:ietf:params:oauth:request_... (77 chars)","expires_in":60}
+
+[4.1.2] Section 7.5, portability consent: the consumer signs in and approves on the real consent screen
+      proves: consent is prior, express and informed: the screen shows who asks, which data, what for and until when, and only an explicit action authorizes
+      . redirects followed: /interaction/Foj7NU...
+      PASS the authorization request lands on the simulated sign-in -> /interaction/Foj7NU...
+      . consumer signs in with CE ***052
+      PASS the sign-in form carries an anti-forgery token -> p5NgX-... (43 chars)
+      PASS the consent screen is shown -> /interaction/jt_iZU...
+      PASS the screen is served with a restrictive CSP and no-store -> default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'
+      PASS it names the third party, its NIT and its application
+      . data categories shown: Créditos de consumo y sus condiciones | Solicitud de portabilidad de tu crédito de consumo
+      PASS it lists one plain-language entry per requested category -> 2
+      PASS it shows the purpose description
+      PASS it shows the validity end the third party requested -> 2026-12-18T01:17:20.000Z
+      PASS it shows no personal data of the consumer
+      PASS both actions exist: Autorizar and No autorizar
+      PASS approving redirects back to the third party -> ["/oauth/auth/jt_iZU...","https://app.comparador.example/callback"]
+      PASS state is returned unchanged -> -sbuwyfSqYkejKdT
+      PASS iss identifies the authorization server (RFC 9207) -> http://localhost:3070/oauth
+      PASS an authorization code is returned -> M3ZZa_Qk... (43 chars)
+
+[4.1.3] Section 7.5, portability consent: code exchange for a DPoP-bound token
+      proves: the code only becomes a token for the client that pushed the request, with its PKCE verifier and the same DPoP key
+      PASS token endpoint answers 200
+      PASS token_type is DPoP and lives 5 minutes -> {"token_type":"DPoP","expires_in":300}
+      . access_token 4El-gJ6b... (43 chars), refresh_token iIRsR2mN... (43 chars), scope "customer_data consents"
+      PASS a refresh token is issued (offline_access with prompt=consent)
+      PASS the token carries the approved authorization_details with its consent_id -> {"consent_id":"01a1ec3a-d4c5-777e-84ba-c32d67fe9dac","datatypes":["consumer_loans","consumer_loan_portability"],"purpose":"credit_portability_assessment"}
+      PASS approved categories are exactly the requested ones -> ["consumer_loans","consumer_loan_portability"]
+
+[4.2] Section 7.5: the third party requests the portability package of a consumer loan
+      proves: the module delivers the loan's balance, rate, term and installment for the transfer study, and records the request
+      PASS POST /open-finance/portability-requests answers 201 with a Location -> {"status":201,"location":"/open-finance/portability-requests/01a1ec3a..."}
+      PASS status -> information_delivered
+      PASS the package carries the loan conditions -> {"balance_as_of":"2026-11-01","annual_effective_rate":"17.08","rate_type":"fixed","remaining_term_months":32,"next_payment_date":"2026-11-08","status":"current"}
+      PASS meta names the portability consent -> 01a1ec3a-d4c5-777e-84ba-c32d67fe9dac
+      PASS the third party reads the request back -> 200
+      PASS the administrator sees it in /admin/portability-requests -> {"status":"information_delivered","exchange_profile":"base-0.1"}
+
+[4.3] Sections 5 and 7.5: each purpose needs its own consent
+      proves: the portability consent does not open the accounts, and the product data consent does not open portability
+      PASS deposit accounts with the portability consent: 403 data_category_not_consented -> {"status":403,"error":"data_category_not_consented","missing":["deposit_accounts"]}
+      PASS portability with the product data consent: 403 purpose_not_consented -> {"status":403,"error":"purpose_not_consented","details":{"required":"credit_portability_assessment","consented":"personal_finance_management"}}
+
+[5.1] Self-management: the walkthrough starts the third party's webhook receiver on the stack's network
+      proves: the receiver is an independent service; it verifies every notification with the module's public notification keys
+      PASS docker compose up -d --wait (e2e/docker-compose.yml) -> ["Container open-finance-e2e-receiver Started","Container open-finance-e2e-receiver Waiting","Container open-finance-e2e-receiver Healthy"]
+      PASS the receiver answers on 127.0.0.1 -> port 3072
+      PASS it is attached to the stack's network -> open-finance_default
+
+[5.2] Self-management: the third party points its notification_uri to the receiver
+      proves: the third party manages its own application with a client_credentials token (applications scope), within the target policy
+      PASS client_credentials token with the applications scope -> {"status":200,"token_type":"DPoP","scope":"applications","access_token":"gTsUeGKs... (43 chars)"}
+      PASS a public http target is refused (https required outside private development targets) -> {"status":400,"error":"validation_failed","details":[{"path":"notification_uri","message":"must use https (plain http only reaches private development targets outside production)"}]}
+      PASS PATCH /open-finance/application answers 200
+      PASS notification_uri is the receiver -> http://webhook-receiver:3072/notifications
+      PASS GET /open-finance/application reads it back -> http://webhook-receiver:3072/notifications
+      PASS the change is in the access log as application.updated with the changed field -> {"sequence":"184","actor":"third_party:YH2S70D2Wd9SmI2sY2uShCTy","changed":["notification_uri"]}
+
+[6.1] Section 7.4: the consumer revokes the product data consent from the panel
+      proves: revocation is in the consumer's hands, from the module's own panel, with an anti-forgery token
+      PASS right before revocation the token works (200) -> 200
+      PASS the panel asks an anonymous visitor to sign in first -> ["/consumer/login"]
+      PASS the sign-in form carries an anti-forgery token -> R8Mx9_... (43 chars)
+      PASS signed in, the consumer lands on Mis autorizaciones -> /consumer/authorizations
+      PASS the product data consent shows Vigente -> Vigente
+      PASS the portability consent shows Vigente -> Vigente
+      PASS the revoke form carries an anti-forgery token
+      PASS the panel confirms the revocation -> /consumer/authorizations?resultado=revocada
+      PASS the product data consent now shows Revocada -> Revocada
+      PASS the portability consent is untouched -> Vigente
+
+[6.2] Section 7.4: the previous token stops working at once
+      proves: revocation takes effect immediately: the resource server, introspection and refresh all see it on the next request
+      PASS the token obtained before revocation answers 401 invalid_token -> {"status":401,"error":"invalid_token","description":"The access token is not active"}
+      . first refused call 19 ms after the revocation was submitted; it took 3 ms
+      PASS introspection says active: false -> false
+      PASS the refresh token is refused with invalid_grant -> {"status":400,"error":"invalid_grant"}
+      PASS client_credentials token with the consents scope -> {"status":200,"token_type":"DPoP","scope":"consents","access_token":"szHhqtMc... (43 chars)"}
+      PASS the third party reads the consent as revoked -> revoked
+      PASS the other consent keeps working -> 200
+
+[6.3] Section 7.4: the third party is notified with a signed SET and the receiver verifies it
+      proves: the module tells the third party the authorization ended, in a way it can authenticate (RFC 8417 / RFC 8935)
+      PASS the receiver got a notification that consent 01a1ec3a is revoked -> after 4044 ms of polling
+      PASS the receiver verified the signature against the module's notification JWKS -> {"alg":"ES256","kid":"73HDGN5HKEc","typ":"secevent+jwt"}
+      PASS content type is application/secevent+jwt -> application/secevent+jwt
+      PASS JOSE header typ -> secevent+jwt
+      PASS issuer is the module -> http://localhost:3070
+      PASS audience is this third party's client_id -> YH2S70D2Wd9SmI2sY2uShCTy
+      PASS event type -> http://localhost:3070/open-finance/events/consent-status-changed
+      PASS event payload -> {"consent_id":"01a1ec3a-d310-77e9-bb24-fa7a37a1166d","status":"revoked","reason":"revoked_by_consumer"}
+      PASS the signing kid is published at /open-finance/notifications/jwks -> 73HDGN5HKEc
+      PASS an independent verification by the third party (jose, same JWKS) also accepts it
+      PASS the outbox row with the same jti is delivered -> {"status":"delivered","attempts":1,"last_response_status":202}
+      . jti 01a1ec3a-e00b-75aa-ba60-a6a161e870dd, occurred_at 2026-11-18T01:17:23.843Z, received_at 2026-11-18T01:17:27.837Z
+      PASS control: a copy altered to say active is rejected by the receiver -> {"status":400,"err":"invalid_request","description":"bad_signature"}
+
+[7.1] Section 8: the administrator suspends the third party and its consents become suspended
+      proves: suspending a third party suspends its active consents, cuts its tokens and its access to the authorization server, and the consumer sees it
+      PASS POST /admin/third-parties/:id/suspend answers 200 -> {"status":"suspended","status_reason":"Suspensión preventiva para verificar la cascada"}
+      PASS portability consent suspended, product data consent stays revoked -> ["suspended","revoked"]
+      PASS the portability token stops working (401 invalid_token) -> {"status":401,"error":"invalid_token","description":"The access token is not active"}
+      PASS the authorization server refuses the client (401 invalid_client) -> {"status":401,"error":"invalid_client"}
+      PASS the API log records third_party_suspended -> ["grant.error:third_party_suspended"]
+      PASS the panel asks an anonymous visitor to sign in first -> ["/consumer/login"]
+      PASS the sign-in form carries an anti-forgery token -> 9Cweow... (43 chars)
+      PASS signed in, the consumer lands on Mis autorizaciones -> /consumer/authorizations
+      PASS the consumer's panel shows the portability consent as Suspendida -> Suspendida
+      PASS the receiver got a notification that consent 01a1ec3a is suspended -> after 4546 ms of polling
+      PASS the receiver verified the signature against the module's notification JWKS -> {"alg":"ES256","kid":"73HDGN5HKEc","typ":"secevent+jwt"}
+      PASS content type is application/secevent+jwt -> application/secevent+jwt
+      PASS JOSE header typ -> secevent+jwt
+      PASS issuer is the module -> http://localhost:3070
+      PASS audience is this third party's client_id -> YH2S70D2Wd9SmI2sY2uShCTy
+      PASS event type -> http://localhost:3070/open-finance/events/consent-status-changed
+      PASS event payload -> {"consent_id":"01a1ec3a-d4c5-777e-84ba-c32d67fe9dac","status":"suspended","reason":"third_party_suspended"}
+      PASS the signing kid is published at /open-finance/notifications/jwks -> 73HDGN5HKEc
+      PASS an independent verification by the third party (jose, same JWKS) also accepts it
+      PASS the outbox row with the same jti is delivered -> {"status":"delivered","attempts":1,"last_response_status":202}
+
+[7.2] Section 8: the administrator enables the third party again and the suspended consent comes back
+      proves: a suspended consent that is still valid returns to active, the third party is told so, and its refresh token works again
+      PASS POST /admin/third-parties/:id/enable answers 200 -> enabled
+      PASS the portability consent is active again -> active
+      PASS the receiver got a notification that consent 01a1ec3a is active -> after 5052 ms of polling
+      PASS the receiver verified the signature against the module's notification JWKS -> {"alg":"ES256","kid":"73HDGN5HKEc","typ":"secevent+jwt"}
+      PASS content type is application/secevent+jwt -> application/secevent+jwt
+      PASS JOSE header typ -> secevent+jwt
+      PASS issuer is the module -> http://localhost:3070
+      PASS audience is this third party's client_id -> YH2S70D2Wd9SmI2sY2uShCTy
+      PASS event type -> http://localhost:3070/open-finance/events/consent-status-changed
+      PASS event payload -> {"consent_id":"01a1ec3a-d4c5-777e-84ba-c32d67fe9dac","status":"active","reason":"third_party_reenabled"}
+      PASS the signing kid is published at /open-finance/notifications/jwks -> 73HDGN5HKEc
+      PASS an independent verification by the third party (jose, same JWKS) also accepts it
+      PASS the outbox row with the same jti is delivered -> {"status":"delivered","attempts":1,"last_response_status":202}
+      PASS the refresh token kept through the suspension gets a new access token -> {"status":200,"access_token":"QHw4TysK... (43 chars)"}
+      PASS data access works again -> 200
+
+[7.3] Section 8: finally the administrator revokes the third party
+      proves: revoking a third party revokes its consents for good and closes the authorization server to it
+      PASS POST /admin/third-parties/:id/revoke answers 200 -> revoked
+      PASS the portability consent is revoked -> revoked
+      PASS its last access token stops working -> {"status":401,"error":"invalid_token"}
+      PASS the refresh token is refused because the client no longer exists for the server -> {"status":401,"error":"invalid_client"}
+      PASS the API log records third_party_revoked -> ["grant.error:third_party_revoked"]
+      PASS a revoked third party cannot be enabled again (409 invalid_status_transition) -> {"status":409,"error":"invalid_status_transition","details":{"from":"revoked","to":"enabled","allowed":[]}}
+      PASS the receiver got a notification that consent 01a1ec3a is revoked -> after 4550 ms of polling
+      PASS the receiver verified the signature against the module's notification JWKS -> {"alg":"ES256","kid":"73HDGN5HKEc","typ":"secevent+jwt"}
+      PASS content type is application/secevent+jwt -> application/secevent+jwt
+      PASS JOSE header typ -> secevent+jwt
+      PASS issuer is the module -> http://localhost:3070
+      PASS audience is this third party's client_id -> YH2S70D2Wd9SmI2sY2uShCTy
+      PASS event type -> http://localhost:3070/open-finance/events/consent-status-changed
+      PASS event payload -> {"consent_id":"01a1ec3a-d4c5-777e-84ba-c32d67fe9dac","status":"revoked","reason":"third_party_revoked"}
+      PASS the signing kid is published at /open-finance/notifications/jwks -> 73HDGN5HKEc
+      PASS an independent verification by the third party (jose, same JWKS) also accepts it
+      PASS the outbox row with the same jti is delivered -> {"status":"delivered","attempts":1,"last_response_status":202}
+
+[8.1] Audit: the access log chain is intact
+      proves: nobody altered, removed or inserted an entry: every HMAC link verifies from the first entry to the head
+      PASS GET /admin/access-log/verify says intact -> {"intact":true,"checked":201,"head_sequence":"201","head_hash":"810996f0f3c2... (64 chars)"}
+
+[8.2] Audit: the log holds every step of the walkthrough
+      proves: the log tells the whole story of this third party: its own lifecycle, consents, tokens, accesses, refusals, portability, self-management, revocations, suspensions and notifications
+      . #165 third_party.registered allowed consent=-           
+      . #166 third_party.enabled    allowed consent=-           Documentación revisada en el recorrido de punta a punta
+      . #167 token.issued           allowed consent=-           
+      . #168 consent.requested      allowed consent=products    authorization_request
+      . #169 consent.granted        allowed consent=products    authorized_by_consumer
+      . #170 token.issued           allowed consent=products    
+      . #171 consent.read           allowed consent=products    
+      . #172 data.access            allowed consent=products     GET /open-finance/products
+      . #173 data.access            allowed consent=products     GET /open-finance/products/consumer-loans/:loanId
+      . #174 data.access            denied  consent=products    data_category_not_consented GET /open-finance/customer
+      . #175 data.access            allowed consent=products     GET /open-finance/products
+      . #176 consent.requested      allowed consent=portability authorization_request
+      . #177 consent.granted        allowed consent=portability authorized_by_consumer
+      . #178 token.issued           allowed consent=portability 
+      . #179 data.access            allowed consent=portability  POST /open-finance/portability-requests
+      . #180 portability.read       allowed consent=portability  GET /open-finance/portability-requests/:id
+      . #181 data.access            denied  consent=portability data_category_not_consented GET /open-finance/products/deposit-accounts
+      . #182 data.access            denied  consent=products    purpose_not_consented POST /open-finance/portability-requests
+      . #183 token.issued           allowed consent=-           
+      . #184 application.updated    allowed consent=-           updated_by_third_party
+      . #185 data.access            allowed consent=products     GET /open-finance/products
+      . #186 consent.revoked        allowed consent=products    revoked_by_consumer
+      . #187 token.issued           allowed consent=-           
+      . #188 consent.read           allowed consent=products    
+      . #189 portability.read       allowed consent=portability  GET /open-finance/portability-requests/:id
+      . #190 notification.delivered allowed consent=products    
+      . #191 third_party.suspended  allowed consent=-           Suspensión preventiva para verificar la cascada
+      . #192 consent.suspended      allowed consent=portability third_party_suspended
+      . #193 notification.delivered allowed consent=portability 
+      . #194 third_party.reenabled  allowed consent=-           Verificación superada, se rehabilita
+      . #195 consent.reactivated    allowed consent=portability third_party_reenabled
+      . #196 notification.delivered allowed consent=portability 
+      . #197 token.issued           allowed consent=portability 
+      . #198 portability.read       allowed consent=portability  GET /open-finance/portability-requests/:id
+      . #199 third_party.revoked    allowed consent=-           Fin del recorrido de punta a punta
+      . #200 consent.revoked        allowed consent=portability third_party_revoked
+      . #201 notification.delivered allowed consent=portability 
+      PASS third_party.registered (enablement request): at least 1 -> 1
+      PASS third_party.enabled by the administrator: at least 1 -> 1
+      PASS third_party.suspended: at least 1 -> 1
+      PASS third_party.reenabled: at least 1 -> 1
+      PASS third_party.revoked: at least 1 -> 1
+      PASS consent.granted (both consents): at least 2 -> 2
+      PASS token.issued for both authorization codes: at least 2 -> 2
+      PASS data.access allowed under the product data consent: at least 3 -> 4
+      PASS data.access denied: data_category_not_consented: at least 2 -> 2
+      PASS data.access denied: purpose_not_consented: at least 1 -> 1
+      PASS portability.read allowed: at least 1 -> 3
+      PASS application.updated (notification_uri): at least 1 -> 1
+      PASS consent.revoked by the consumer: at least 1 -> 1
+      PASS consent.suspended by the third party's suspension: at least 1 -> 1
+      PASS consent.reactivated by the re-enablement: at least 1 -> 1
+      PASS consent.revoked by the third party's revocation: at least 1 -> 1
+      PASS notification.delivered (revoked, suspended, reactivated, revoked): at least 4 -> 4
+      PASS entries come in strictly increasing sequence -> 37 entries
+
+[8.3] Audit: each consent keeps its evidence and its full history
+      proves: no transition erases history: the evidence of what the consumer saw and every status change remain for audit
+      PASS products: evidence of the module's web channel with the terms version and what was shown -> {"channel":"module_web","terms_version":"2026-11","captured_at":"2026-11-18T01:17:20.527Z"}
+      PASS products: status history -> ["(none)->requested","requested->active","active->revoked"]
+      . products actors: requested:third_party:YH2S70D2Wd9SmI2sY2uShCTy, active:consumer, revoked:consumer
+      PASS portability: evidence of the module's web channel with the terms version and what was shown -> {"channel":"module_web","terms_version":"2026-11","captured_at":"2026-11-18T01:17:20.965Z"}
+      PASS portability: status history -> ["(none)->requested","requested->active","active->suspended","suspended->active","active->revoked"]
+      . portability actors: requested:third_party:YH2S70D2Wd9SmI2sY2uShCTy, active:consumer, suspended:admin:funcionario.recorrido, active:admin:funcionario.recorrido, revoked:admin:funcionario.recorrido
+      PASS third party status history (registry, append-only) -> ["(none)->pending","pending->enabled","enabled->suspended","suspended->enabled","enabled->revoked"]
+
+[9] Tear down the webhook receiver
+      proves: the walkthrough leaves the stack as it found it, apart from its own records
+      . receiver: webhook receiver listening on 3072
+      . receiver: accepted 01a1ec3a-e00b-75aa-ba60-a6a161e870dd http://localhost:3070/open-finance/events/consent-status-changed
+      . receiver: rejected: bad_signature
+      . receiver: accepted 01a1ec3a-f022-78e9-951b-65be9eebfe6b http://localhost:3070/open-finance/events/consent-status-changed
+      . receiver: accepted 01a1ec3b-0451-785c-b743-9bd18932ae06 http://localhost:3070/open-finance/events/consent-status-changed
+      . receiver: accepted 01a1ec3b-185f-757f-9789-b182148cc59c http://localhost:3070/open-finance/events/consent-status-changed
+      PASS docker compose down (e2e/docker-compose.yml)
+
+== Result: all 24 steps passed, 208 checks in this invocation ==
+finished 2026-11-18T01:17:46.724Z

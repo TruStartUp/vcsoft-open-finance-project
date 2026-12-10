@@ -1,0 +1,305 @@
+$ git rev-parse --short HEAD; git status --short
+abf83a0
+
+$ cat <scratch>/docker-compose.final-volume.yml
+# Fresh database volume for the final demo run; the original demo volume is left untouched.
+services:
+  postgres:
+    volumes:
+      - open-finance-final-postgres-data:/var/lib/postgresql/data
+
+volumes:
+  open-finance-final-postgres-data:
+
+$ docker volume ls (stack volumes before)
+open-finance_open-finance-final-postgres-data
+open-finance_open-finance-postgres-data
+open-finance_open-finance-stress-postgres-data
+
+$ docker compose -f docker-compose.yml -f <scratch>/docker-compose.final-volume.yml rm -f postgres migrate api portal
+Going to remove open-finance-api, open-finance-migrate-1, open-finance-postgres, open-finance-portal
+ Container open-finance-api Removing 
+ Container open-finance-portal Removing 
+ Container open-finance-postgres Removing 
+ Container open-finance-migrate-1 Removing 
+ Container open-finance-portal Removed 
+ Container open-finance-api Removed 
+ Container open-finance-migrate-1 Removed 
+ Container open-finance-postgres Removed 
+
+$ docker volume rm open-finance_open-finance-final-postgres-data
+open-finance_open-finance-final-postgres-data
+
+$ rm .local/stack/demo-third-party.json
+
+$ SEED_DEMO_DATA=true docker compose -f docker-compose.yml -f <scratch>/docker-compose.final-volume.yml --progress plain up -d --build
+ Image open-finance-api Building 
+ Image open-finance-portal Building 
+ Image open-finance-api-tools Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.70kB done
+#1 DONE 0.0s
+
+#2 [migrate internal] load build definition from Dockerfile
+#2 transferring dockerfile: 606B done
+#2 DONE 0.0s
+
+#3 [portal internal] load build definition from Dockerfile
+#3 transferring dockerfile: 536B done
+#3 DONE 0.0s
+
+#4 [portal internal] load metadata for docker.io/library/node:22-alpine
+#4 DONE 0.0s
+
+#5 [migrate internal] load .dockerignore
+#5 transferring context: 111B done
+#5 DONE 0.0s
+
+#6 [api build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#7 [api internal] load build context
+#7 transferring context: 163.14kB done
+#7 DONE 0.0s
+
+#8 [api build 2/9] WORKDIR /app
+#8 CACHED
+
+#9 [api build 4/9] COPY prisma ./prisma
+#9 CACHED
+
+#10 [api build 3/9] COPY package.json package-lock.json prisma.config.ts ./
+#10 CACHED
+
+#11 [api build 5/9] RUN npm ci
+#11 CACHED
+
+#12 [api build 6/9] COPY tsconfig.json tsconfig.build.json openapi.yaml ./
+#12 DONE 0.0s
+
+#13 [migrate build 7/9] COPY src ./src
+#13 DONE 0.0s
+
+#14 [api build 8/9] COPY vendor ./vendor
+#14 DONE 0.0s
+
+#15 [api build 9/9] RUN npm run build
+#15 0.162 
+#15 0.162 > of-api@0.1.0 build
+#15 0.162 > tsc -p tsconfig.build.json
+#15 0.162 
+#15 ...
+
+#16 [portal internal] load metadata for docker.io/library/nginx:1.30.2-alpine
+#16 DONE 0.8s
+
+#6 [portal build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#17 [portal internal] load .dockerignore
+#17 transferring context: 104B done
+#17 DONE 0.0s
+
+#18 [portal internal] load build context
+#18 transferring context: 16.60kB done
+#18 DONE 0.0s
+
+#8 [portal build 2/9] WORKDIR /app
+#8 CACHED
+
+#19 [portal build 3/6] COPY package.json package-lock.json ./
+#19 CACHED
+
+#20 [portal build 4/6] RUN npm ci
+#20 CACHED
+
+#21 [portal runtime 1/4] FROM docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
+#21 resolve docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898 0.0s done
+#21 DONE 0.0s
+
+#22 [portal build 5/6] COPY . .
+#22 DONE 0.0s
+
+#23 [portal build 6/6] RUN npm run build
+#23 0.258 
+#23 0.258 > of-portal@0.1.0 build
+#23 0.258 > tsc --noEmit && vite build
+#23 0.258 
+#23 ...
+
+#15 [api build 9/9] RUN npm run build
+#15 DONE 2.7s
+
+#24 [migrate] exporting to image
+#24 exporting layers 0.2s done
+#24 ...
+
+#25 [api runtime 3/7] COPY package.json package-lock.json ./
+#25 CACHED
+
+#26 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#26 CACHED
+
+#27 [api runtime 5/7] COPY --from=build /app/dist ./dist
+#27 DONE 0.0s
+
+#28 [api runtime 6/7] COPY --from=build /app/openapi.yaml ./
+#28 DONE 0.0s
+
+#29 [api runtime 7/7] COPY --from=build /app/vendor ./vendor
+#29 DONE 0.0s
+
+#24 [migrate] exporting to image
+#24 exporting manifest sha256:47dc834352feaa6040ca7bb88c3ec972892520dc39a8d6c797f8fd2c9db2738f done
+#24 exporting config sha256:53e6536a4e8a1274b1240b17ab3ac9dfeb2e5963619695cb7538c85a9ec63f77 done
+#24 exporting attestation manifest sha256:66f289056d8614d62924123a9629ff67fac5087bc261a87f402e36dd9236f150 done
+#24 exporting manifest list sha256:050e72f2d03432a189c5796ced312e4a40119919e5cb64f986215e85cfbd3725 done
+#24 naming to docker.io/library/open-finance-api-tools:latest done
+#24 unpacking to docker.io/library/open-finance-api-tools:latest 0.1s done
+#24 DONE 0.3s
+
+#30 [migrate] resolving provenance for metadata file
+#30 DONE 0.0s
+
+#31 [api] exporting to image
+#31 exporting layers 0.1s done
+#31 exporting manifest sha256:158a97cd382ec02b5a231e63c614e2d109a18aeb156fa519d977801240a5db2b done
+#31 exporting config sha256:a740ed6470845d5aa599001ce00c00cac7607483f6ac0bda192640726ad7d46c done
+#31 exporting attestation manifest sha256:3d9954630a226c0017b378d40efcaff6f108635ac3a03545214fcebc6b233413 done
+#31 exporting manifest list sha256:42eb6e82bc2adc3ef3a7295ccb1c4423d7ebb8f7822041f4be6c799115aab2ec done
+#31 naming to docker.io/library/open-finance-api:latest done
+#31 unpacking to docker.io/library/open-finance-api:latest 0.0s done
+#31 DONE 0.2s
+
+#32 [api] resolving provenance for metadata file
+#32 DONE 0.0s
+
+#23 [portal build 6/6] RUN npm run build
+#23 2.702 vite v8.3.5 building client environment for production...
+#23 2.713 transforming...
+#23 2.762 ✓ 50 modules transformed.
+#23 2.793 rendering chunks...
+#23 2.827 computing gzip size...
+#23 2.831 dist/index.html                   0.65 kB │ gzip:  0.39 kB
+#23 2.831 dist/assets/index-Dk19LpvY.css    7.25 kB │ gzip:  2.29 kB
+#23 2.831 dist/assets/index-B9aknrAF.js   300.12 kB │ gzip: 90.05 kB
+#23 2.831 
+#23 2.831 ✓ built in 128ms
+#23 2.843 npm notice
+#23 2.843 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#23 2.843 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#23 2.843 npm notice To update run: npm install -g npm@12.2.3
+#23 2.843 npm notice
+#23 DONE 2.9s
+
+#33 [portal runtime 2/4] COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+#33 CACHED
+
+#34 [portal runtime 3/4] COPY --chmod=0755 docker/05-portal-config.sh /docker-entrypoint.d/05-portal-config.sh
+#34 CACHED
+
+#35 [portal runtime 4/4] COPY --from=build /app/dist /usr/share/nginx/html
+#35 DONE 0.0s
+
+#36 [portal] exporting to image
+#36 exporting layers 0.0s done
+#36 exporting manifest sha256:7ed25b20efbcf5005ac33aefa83484457c987a2c06f1be50edae59912d78f300 done
+#36 exporting config sha256:2c7dab7c5b2b66509637dfe6f5fda2ae25d3a94a2b6db8d37a173a2d512b63d9 done
+#36 exporting attestation manifest sha256:e15a05dde2aa5f21e40c09fc7fac1188678f5155389cac1b73137003ce041025 done
+#36 exporting manifest list sha256:81eb0c823ccf8b118c516543268995e7154d0ccea6db8b3b6591eca06a95f4b0 done
+#36 naming to docker.io/library/open-finance-portal:latest done
+#36 unpacking to docker.io/library/open-finance-portal:latest done
+#36 DONE 0.1s
+
+#37 [portal] resolving provenance for metadata file
+#37 DONE 0.0s
+ Image open-finance-api-tools Built 
+ Image open-finance-api Built 
+ Image open-finance-portal Built 
+ Volume open-finance_open-finance-final-postgres-data Creating 
+ Volume open-finance_open-finance-final-postgres-data Creating 
+ Volume open-finance_open-finance-final-postgres-data Created 
+ Volume open-finance_open-finance-final-postgres-data Created 
+ Container open-finance-postgres Creating 
+ Container open-finance-postgres Created 
+ Container open-finance-migrate-1 Creating 
+ Container open-finance-migrate-1 Created 
+ Container open-finance-api Creating 
+ Container open-finance-api Created 
+ Container open-finance-portal Creating 
+ Container open-finance-portal Created 
+ Container open-finance-postgres Starting 
+ Container open-finance-postgres Started 
+ Container open-finance-postgres Waiting 
+ Container open-finance-postgres Healthy 
+ Container open-finance-migrate-1 Starting 
+ Container open-finance-migrate-1 Started 
+ Container open-finance-migrate-1 Waiting 
+ Container open-finance-migrate-1 Exited 
+ Container open-finance-api Starting 
+ Container open-finance-api Started 
+ Container open-finance-api Waiting 
+ Container open-finance-api Healthy 
+ Container open-finance-portal Starting 
+ Container open-finance-portal Started 
+exit 0
+
+$ docker compose -f docker-compose.yml -f <scratch>/docker-compose.final-volume.yml ps -a
+NAME                     IMAGE                    STATUS
+open-finance-api         open-finance-api         Up 11 seconds (healthy)
+open-finance-migrate-1   open-finance-api-tools   Exited (0) 11 seconds ago
+open-finance-portal      open-finance-portal      Up 5 seconds (health: starting)
+open-finance-postgres    postgres:16-alpine       Up 18 seconds (healthy)
+
+$ docker compose logs migrate
+migrate-1  | Loaded Prisma config from prisma.config.ts.
+migrate-1  | 
+migrate-1  | Prisma schema loaded from prisma/schema.prisma.
+migrate-1  | Datasource "db": PostgreSQL database "open_finance", schema "public" at "postgres:5462"
+migrate-1  | 
+migrate-1  | 5 migrations found in prisma/migrations
+migrate-1  | 
+migrate-1  | Applying migration `20261117214904_init`
+migrate-1  | Applying migration `20261117230000_consent_manager_and_chained_access_log`
+migrate-1  | Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+migrate-1  | Applying migration `20261118090000_public_route_rate_limits`
+migrate-1  | Applying migration `20261130090000_access_log_key_id`
+migrate-1  | 
+migrate-1  | The following migration(s) have been applied:
+migrate-1  | 
+migrate-1  | migrations/
+migrate-1  |   └─ 20261117214904_init/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261117230000_consent_manager_and_chained_access_log/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261117235900_data_api_portability_and_consent_notifications/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261118090000_public_route_rate_limits/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261130090000_access_log_key_id/
+migrate-1  |     └─ migration.sql
+migrate-1  | 
+migrate-1  | All migrations have been successfully applied.
+migrate-1  | Demo third party 900000001-2 is enabled with client_id fAhed_vlB9Dw1lvNpJQyTAaY; its private key is in .local/demo-third-party.json
+
+$ docker inspect -f '{{range .Mounts}}{{.Name}} -> {{.Destination}}{{end}}' open-finance-postgres
+open-finance_open-finance-final-postgres-data -> /var/lib/postgresql/data
+
+$ ls -l .local/stack
+total 8
+-rw-------  1 <user>  staff  456 30 Nov 22:03 demo-third-party.json
+
+$ curl -s http://localhost:$API_PORT/health
+{"status":"ok","checks":{"database":"ok","customer_data_source":"ok"},"data_source":"simulated"}
+
+$ docker compose -f docker-compose.yml -f <scratch>/docker-compose.final-volume.yml stop
+ Container open-finance-portal Stopping 
+ Container open-finance-portal Stopped 
+ Container open-finance-api Stopping 
+ Container open-finance-api Stopped 
+ Container open-finance-migrate-1 Stopping 
+ Container open-finance-migrate-1 Stopped 
+ Container open-finance-postgres Stopping 
+ Container open-finance-postgres Stopped 

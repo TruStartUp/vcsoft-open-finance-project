@@ -1,0 +1,65 @@
+
+== Open finance module, real-browser check (Chromium through Playwright) ==
+started 2026-12-01T02:18:03.001Z; API http://localhost:3070, portal http://localhost:3071; CSP enforced (bypassCSP off)
+secrets (admin token, keys, tokens) are never printed
+browser: Chromium 156.0.8078.4
+
+[B1] Portal: home, guide and consumers pages
+      proves: the public portal renders under its CSP (no inline scripts or styles) without errors
+      PASS / loads (200) with the portal CSP -> Portal para terceros del módulo de finanzas abiertas
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_01_portal-inicio.png
+      PASS /guia loads (200) with the portal CSP -> Guía de integración paso a paso
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_02_portal-guia.png
+      PASS /consumidores loads (200) with the portal CSP -> Consumidores
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_03_portal-consumidores.png
+      PASS the consumers page links to the API's Mis autorizaciones -> http://localhost:3070/consumer/authorizations
+      PASS no console errors, page errors, failed requests or CSP violations -> 0 issues
+
+[B2] Portal: sandbox with the test consumers (cross-origin GET)
+      proves: the portal reads /sandbox/consumers from the API across origins, allowed by CORS for the portal origin only
+      PASS the test consumers table is filled -> 40 rows
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_04_portal-entorno-de-pruebas.png
+      PASS no console errors, page errors, failed requests or CSP violations -> 0 issues
+      . portal -> API GET /sandbox/consumers 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      PASS the portal's cross-origin calls to the API succeeded with the portal origin allowed -> 1 calls
+
+[B3] Portal: enablement request submitted from the browser (cross-origin POST)
+      proves: a third party applies from the portal form; the JSON POST crosses origins with a CORS preflight
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_05_portal-solicitud.png
+      PASS the portal shows the request as received, pending, with its client_id -> {"third_party":"01a22f65","client_id":"jAN1zriS9SLogW64EBwAGpa6"}
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_06_portal-solicitud-recibida.png
+      PASS no console errors, page errors, failed requests or CSP violations -> 0 issues
+      . portal -> API POST /registry/third-parties 201 (Access-Control-Allow-Origin: http://localhost:3071)
+      PASS the portal's cross-origin calls to the API succeeded with the portal origin allowed -> 1 calls
+
+[B4] Portal: administration, sign-in with the admin token and enablement
+      proves: the admin token stays in memory; the admin calls carry Authorization and X-Admin-Actor across origins
+      PASS signed in, the third parties list opens
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_07_portal-admin-tercero-pendiente.png
+      PASS the third party is enabled from the browser
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_08_portal-admin-tercero-habilitado.png
+      PASS no console errors, page errors, failed requests or CSP violations -> 0 issues
+      . portal -> API GET /admin/third-parties 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      . portal -> API GET /admin/third-parties 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      . portal -> API GET /admin/third-parties 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      . portal -> API GET /admin/third-parties/01a22f65-1d8d-749d-bad6-f4f5f6cf019b 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      . portal -> API POST /admin/third-parties/01a22f65-1d8d-749d-bad6-f4f5f6cf019b/enable 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      . portal -> API GET /admin/third-parties 200 (Access-Control-Allow-Origin: http://localhost:3071)
+      PASS the portal's cross-origin calls to the API succeeded with the portal origin allowed -> 6 calls
+
+[B5] API reference: Scalar renders the OpenAPI operations
+      proves: /api/docs works in a real browser with its self-hosted script under a nonce-based CSP
+      PASS /api/docs loads with a CSP that has no external origins -> default-src 'none'; script-src 'nonce-LqnBKSHNc3UvHXFUtFU7+g==' 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+
+STOPPED in B5: locator.waitFor: Timeout 20000ms exceeded.
+Call log:
+[2m  - waiting for getByRole('heading', { name: 'Read one of the caller\'s consents' }).first() to be visible[22m
+
+      . screenshot <repo>/docs/evidencias/capturas/2026-11-30_zz_fallo-B5.png
+
+== Summary ==
+issues across all pages: 0
+portal -> API calls: 8, all with Access-Control-Allow-Origin http://localhost:3071: true
+screenshots: 9 in <repo>/docs/evidencias/capturas
+RESULT: FAILED
+finished 2026-12-01T02:18:26.560Z

@@ -1,0 +1,197 @@
+$ cat <scratch>/check-manual.mjs
+import { readFileSync, existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+const repo = process.argv[2];
+const read = (p) => readFileSync(join(repo, p), "utf8");
+const require = createRequire(join(repo, "of-api/package.json"));
+const yaml = require("yaml");
+let failures = 0;
+const report = (name, problems, okText) => {
+  if (problems.length === 0) console.log(`PASS ${name}: ${okText}`);
+  else {
+    failures += 1;
+    console.log(`FAIL ${name}:`);
+    for (const p of problems) console.log(`  - ${p}`);
+  }
+};
+
+const manual = read("docs/MANUAL-USUARIO-Y-OPERACION.md");
+const section = (start, end) => manual.slice(manual.indexOf(start), end ? manual.indexOf(end) : undefined);
+
+// 1. Error catalog: src/error-codes.ts vs openapi.yaml ErrorCode vs manual annex 8.1
+const codeCatalog = new Map(
+  [...read("of-api/src/error-codes.ts").matchAll(/^\s+([a-z_]+): \{ status: (\d{3}),/gm)].map((m) => [m[1], Number(m[2])]),
+);
+const spec = yaml.parse(read("of-api/openapi.yaml"));
+const specCatalog = new Map(spec.components.schemas.ErrorCode.oneOf.map((e) => [e.const, e["x-http-status"]]));
+const annex = section("### 8.1 Catálogo de errores", "### 8.2");
+const manualCatalog = new Map([...annex.matchAll(/^\| `([a-z_]+)` \| (\d{3}) \|/gm)].map((m) => [m[1], Number(m[2])]));
+const compare = (a, an, b, bn) => {
+  const out = [];
+  for (const [code, status] of a) {
+    if (!b.has(code)) out.push(`${code} is in ${an} but not in ${bn}`);
+    else if (b.get(code) !== status) out.push(`${code}: ${an} says ${status}, ${bn} says ${b.get(code)}`);
+  }
+  return out;
+};
+report(
+  "error catalog",
+  [
+    ...compare(codeCatalog, "error-codes.ts", specCatalog, "openapi.yaml"),
+    ...compare(specCatalog, "openapi.yaml", codeCatalog, "error-codes.ts"),
+    ...compare(codeCatalog, "error-codes.ts", manualCatalog, "manual 8.1"),
+    ...compare(manualCatalog, "manual 8.1", codeCatalog, "error-codes.ts"),
+  ],
+  `${codeCatalog.size} codes in error-codes.ts, ${specCatalog.size} in openapi.yaml, ${manualCatalog.size} in manual 8.1, same codes and statuses`,
+);
+
+// 2. Environment variables: config.ts schema, .env.example files and docker-compose.yml vs manual 5.2
+const configKeys = new Set([...read("of-api/src/config.ts").matchAll(/^\s{4}([A-Z][A-Z0-9_]+):/gm)].map((m) => m[1]));
+const envKeys = (p) => new Set([...read(p).matchAll(/^([A-Z][A-Z0-9_]+)=/gm)].map((m) => m[1]));
+const apiExample = envKeys("of-api/.env.example");
+const stackExample = envKeys(".env.example");
+const compose = read("docker-compose.yml");
+const composeVars = new Set([...compose.matchAll(/\$\{([A-Z][A-Z0-9_]+)/g)].map((m) => m[1]));
+const portalVars = new Set(["PORTAL_PORT", "API_BASE_URL", "VITE_API_BASE_URL"]);
+const envTable = section("### 5.2 Variables de entorno", "### 5.3");
+const manualVars = new Set([...envTable.matchAll(/`([A-Z][A-Z0-9_]+)`/g)].map((m) => m[1]));
+const knownVars = new Set([...configKeys, ...apiExample, ...stackExample, ...composeVars, ...portalVars]);
+const envProblems = [];
+for (const v of configKeys) if (!manualVars.has(v)) envProblems.push(`${v} (config.ts) missing from manual 5.2`);
+for (const v of apiExample) if (!manualVars.has(v)) envProblems.push(`${v} (of-api/.env.example) missing from manual 5.2`);
+for (const v of stackExample) if (!manualVars.has(v)) envProblems.push(`${v} (.env.example) missing from manual 5.2`);
+for (const v of composeVars) if (!manualVars.has(v)) envProblems.push(`${v} (docker-compose.yml) missing from manual 5.2`);
+for (const v of apiExample) if (!configKeys.has(v) && !["POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB", "POSTGRES_PORT", "TEST_DATABASE_URL"].includes(v)) envProblems.push(`${v} in of-api/.env.example is not read by config.ts`);
+const allManualVars = new Set([...manual.matchAll(/`([A-Z][A-Z0-9_]{3,})(?:=[^`]*)?`/g)].map((m) => m[1]));
+const notVars = new Set(["ACCESS_LOG", "HTTP", "JSON", "COP", "POST", "PATCH", "DELETE", "S256", "ADMIN_TOKEN"]);
+console.log("note: ADMIN_TOKEN is the shell variable of the procedures in 2.7 and 6, not configuration; POST, PATCH, DELETE and S256 are not variables");
+for (const v of allManualVars) if (!knownVars.has(v) && !notVars.has(v)) envProblems.push(`manual names ${v}, which no configuration source defines`);
+report("environment variables", envProblems, `${configKeys.size} in config.ts, ${apiExample.size} in of-api/.env.example, ${stackExample.size} in .env.example, ${composeVars.size} in docker-compose.yml; all in manual 5.2 and every variable the manual names exists`);
+
+// 3. Defaults in manual 5.2 vs config.ts defaults
+const schemaText = read("of-api/src/config.ts").slice(read("of-api/src/config.ts").indexOf("const envSchema"));
+const entries = schemaText.split(/\n(?=\s{4}[A-Z][A-Z0-9_]+:)/).slice(1);
+const defaults = new Map();
+for (const entry of entries) {
+  const name = entry.match(/^\s{4}([A-Z][A-Z0-9_]+):/)[1];
+  const body = entry.split(/\n\s{2}\}\)/)[0];
+  const m = body.match(/(?:bounded|seconds)\((\d[\d_]*)/) ?? body.match(/booleanFlag\((true|false)\)/) ?? body.match(/\.default\("([^"]*)"\)/);
+  if (m) defaults.set(name, m[1].replace(/_/g, ""));
+  else if (/hostList|originList|previousHmacKeys/.test(body)) defaults.set(name, "");
+}
+const defaultProblems = [];
+for (const [name, value] of defaults) {
+  const row = envTable.split("\n").find((line) => line.startsWith(`| \`${name}\``) || line.includes(`/ \`${name}\``));
+  if (!row) { defaultProblems.push(`${name}: no row`); continue; }
+  const cells = row.split("|").map((c) => c.trim());
+  const last = cells[cells.length - 2].replace(/`/g, "");
+  const expected = value === "" ? "Vacía" : value;
+  const options = last.split("/").map((x) => x.trim().split(" ")[0]);
+  if (!options.includes(expected)) defaultProblems.push(`${name}: config default ${expected}, manual says ${last}`);
+}
+report("defaults", defaultProblems, `${defaults.size} defaults in config.ts match manual 5.2`);
+
+// 4. HTTP paths named in the manual exist in openapi.yaml, the portal router or the stack
+const specPaths = Object.keys(spec.paths).map((p) => new RegExp(`^${p.replace(/\{[^}]+\}/g, "[^/]+")}$`));
+const portalPaths = ["/", "/guia", "/solicitud", "/entorno-de-pruebas", "/consumidores", "/admin", "/admin/terceros", "/admin/consentimientos", "/admin/accesos", "/admin/portabilidad", "/admin/notificaciones", "/healthz"];
+const extra = ["/oauth/*", "/open-finance/*", "/admin/*", "/interaction/*", "/consumer/*", "/registry", "/sandbox", "/open-finance", "/oauth"];
+const pathProblems = [];
+const mentioned = new Set([...manual.matchAll(/`(?:(?:GET|POST|PATCH|DELETE) )?(?:API)?(\/[a-z0-9/{}._*-]*)(?:\?[^`]*)?`/g)].map((m) => m[1]));
+for (const p of mentioned) {
+  const clean = p.replace(/\{[^}]+\}/g, "x");
+  if (specPaths.some((r) => r.test(p) || r.test(clean)) || portalPaths.includes(p) || extra.includes(p)) continue;
+  if (/^\/open-finance\/events\//.test(p)) continue;
+  pathProblems.push(`path ${p} not found`);
+}
+report("paths", pathProblems, `${mentioned.size} paths named in the manual exist in openapi.yaml (${Object.keys(spec.paths).length} paths) or the portal router`);
+
+// 5. npm scripts named in the manual exist
+const scripts = {
+  "of-api": Object.keys(JSON.parse(read("of-api/package.json")).scripts),
+  e2e: Object.keys(JSON.parse(read("e2e/package.json")).scripts),
+};
+const scriptProblems = [];
+for (const m of manual.matchAll(/npm (?:--prefix (\S+) )?run (?:-s )?([a-z:]+)/g)) {
+  const project = m[1] ?? "of-api";
+  if (!scripts[project]?.includes(m[2])) scriptProblems.push(`npm run ${m[2]} not in ${project}/package.json`);
+}
+report("npm scripts", scriptProblems, "every npm script the manual runs exists");
+
+// 6. Snake-case codes in backticks exist somewhere in the code
+const sources = [
+  "of-api/src", "of-portal/src",
+].flatMap((dir) => require("node:fs").readdirSync(join(repo, dir), { recursive: true }).filter((f) => /\.(ts|tsx)$/.test(f) && !f.includes("generated")).map((f) => read(join(dir, f))));
+sources.push(read("of-api/openapi.yaml"), read("docker-compose.yml"), read("of-api/prisma/schema.prisma"));
+for (const dir of require("node:fs").readdirSync(join(repo, "of-api/prisma/migrations"))) {
+  const f = join("of-api/prisma/migrations", dir, "migration.sql");
+  if (existsSync(join(repo, f))) sources.push(read(f));
+}
+sources.push(require("node:fs").readFileSync(require.resolve("oidc-provider/lib/helpers/errors.js"), "utf8"));
+const corpus = sources.join("\n");
+const codes = new Set([...manual.matchAll(/`([a-z][a-z0-9]*(?:[._][a-z0-9]+)+)`/g)].map((m) => m[1]));
+const explained = {
+  "details.problem": "field problem inside details (checkpoint.ts: details { problem })",
+  "req.client": "field client of the serialized request (logger.ts requestWithoutClientAddress)",
+  "err.operation": "property operation of DataSourceInvalidResponseError, logged as err",
+  "err.issues": "property issues of DataSourceInvalidResponseError, logged as err",
+  "http_5xx": "pattern of http_${status} (dispatcher.ts)",
+  "http_4xx": "pattern of http_${status} (dispatcher.ts)",
+  "hooks.tpp.example": "example value, as in of-api/.env.example",
+  "pg_restore": "PostgreSQL tool, not module code",
+  "invalid_format": "zod issue code that ValidatedCustomerDataSource copies into err.issues[].code",
+};
+const codeProblems = [...codes].filter((c) => !corpus.includes(c) && !explained[c]).map((c) => `\`${c}\` does not appear in the code`);
+for (const [c, why] of Object.entries(explained)) if (codes.has(c)) console.log(`note: \`${c}\` checked by hand: ${why}`);
+report("identifiers", codeProblems, `${codes.size} lowercase identifiers in backticks appear in the code`);
+
+// 8. Reasons sent to third parties: openapi.yaml webhook catalogue vs manual 8.6 vs the codes in the code
+const webhook = spec.webhooks.consentStatusChanged.post.description;
+const catalogueText = webhook.slice(webhook.indexOf("fixed catalogue:"), webhook.indexOf("The text an administrator"));
+const specNotices = new Set([...catalogueText.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]));
+const reasonsAnnex = section("### 8.6", undefined);
+const manualNotices = new Set(
+  reasonsAnnex
+    .split("\n")
+    .filter((line) => line.startsWith("| ") && /[Aa]viso/.test(line.split("|")[2] ?? ""))
+    .flatMap((line) => [...line.split("|")[1].matchAll(/`([a-z_]+)`/g)].map((m) => m[1])),
+);
+const noticeProblems = [];
+for (const c of specNotices) if (!manualNotices.has(c)) noticeProblems.push(`${c} is in the openapi.yaml catalogue but manual 8.6 does not mark it as sent in a notice`);
+for (const c of manualNotices) if (!specNotices.has(c)) noticeProblems.push(`${c} is marked as sent in a notice in manual 8.6 but not in the openapi.yaml catalogue`);
+for (const c of specNotices) if (!corpus.replace(webhook, "").includes(`"${c}"`)) noticeProblems.push(`${c} is not a string literal in the code`);
+if (/llega al tercero en el aviso|el motivo que escribió\)/.test(manual)) noticeProblems.push("the manual still says the officer's text reaches the third party");
+report("notice reasons", noticeProblems, `${specNotices.size} catalogued reasons in the openapi.yaml webhook, the same ${manualNotices.size} marked as notice reasons in manual 8.6, all string literals in the code`);
+
+// 7. Style rules
+const style = [];
+if (manual.includes("—")) style.push("contains an em dash");
+if (/estándar vigente/i.test(manual)) style.push("contains 'estándar vigente'");
+report("style", style, "no em dash and no 'estándar vigente'");
+
+console.log(failures === 0 ? "\nALL CHECKS PASSED" : `\n${failures} CHECK(S) FAILED`);
+process.exitCode = failures === 0 ? 0 : 1;
+
+$ node <scratch>/check-manual.mjs <repo>
+PASS error catalog: 47 codes in error-codes.ts, 47 in openapi.yaml, 47 in manual 8.1, same codes and statuses
+note: ADMIN_TOKEN is the shell variable of the procedures in 2.7 and 6, not configuration; POST, PATCH, DELETE and S256 are not variables
+PASS environment variables: 41 in config.ts, 46 in of-api/.env.example, 9 in .env.example, 9 in docker-compose.yml; all in manual 5.2 and every variable the manual names exists
+PASS defaults: 29 defaults in config.ts match manual 5.2
+PASS paths: 37 paths named in the manual exist in openapi.yaml (47 paths) or the portal router
+PASS npm scripts: every npm script the manual runs exists
+note: `details.problem` checked by hand: field problem inside details (checkpoint.ts: details { problem })
+note: `req.client` checked by hand: field client of the serialized request (logger.ts requestWithoutClientAddress)
+note: `err.operation` checked by hand: property operation of DataSourceInvalidResponseError, logged as err
+note: `err.issues` checked by hand: property issues of DataSourceInvalidResponseError, logged as err
+note: `http_5xx` checked by hand: pattern of http_${status} (dispatcher.ts)
+note: `http_4xx` checked by hand: pattern of http_${status} (dispatcher.ts)
+note: `hooks.tpp.example` checked by hand: example value, as in of-api/.env.example
+note: `pg_restore` checked by hand: PostgreSQL tool, not module code
+note: `invalid_format` checked by hand: zod issue code that ValidatedCustomerDataSource copies into err.issues[].code
+PASS identifiers: 154 lowercase identifiers in backticks appear in the code
+PASS notice reasons: 8 catalogued reasons in the openapi.yaml webhook, the same 8 marked as notice reasons in manual 8.6, all string literals in the code
+PASS style: no em dash and no 'estándar vigente'
+
+ALL CHECKS PASSED
+exit code: 0

@@ -1,0 +1,141 @@
+$ node driver.mjs <scratch>/base/of-api <repo>/of-api <scratch>/check
+(<scratch>/base/of-api: of-api at 57e6cb7, extracted with git archive; driver.mjs, write-old.mts and verify-new.mts are listed at the end)
+scratch database open_finance_key_id_migration_check created
+
+$ (base 57e6cb7) npx prisma generate
+
+✔ Generated Prisma Client (7.10.1) to ./src/generated/prisma in 61ms
+
+
+$ (base 57e6cb7) npx prisma migrate deploy
+Datasource "db": PostgreSQL database "open_finance_key_id_migration_check", schema "public" at "localhost:5462"
+
+4 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+
+$ (base 57e6cb7) npx tsx <scratch>/check/write-old.mts
+base code (57e6cb7), entries written before the migration: {"intact":true,"checked":5,"head":{"sequence":"5","hash":"c6ae3aab9f3dff072a3a93b45bfd88ccb9ca01f88fade66a1de7d1f17de6408e"}}
+
+$ (current tree) npx prisma migrate deploy
+Datasource "db": PostgreSQL database "open_finance_key_id_migration_check", schema "public" at "localhost:5462"
+
+5 migrations found in prisma/migrations
+
+Applying migration `20261130090000_access_log_key_id`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261130090000_access_log_key_id/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+
+$ (current tree) npx tsx <scratch>/check/verify-new.mts
+active key id from of-api/.env: k1 | previous keys: 0
+key ids after the migration: k1=5
+verify after the migration (current code, key from of-api/.env): {"intact":true,"checked":5,"head":{"sequence":"5","hash":"c6ae3aab9f3dff072a3a93b45bfd88ccb9ca01f88fade66a1de7d1f17de6408e"}}
+key ids after one entry with k1 and one with a rotated key k2: k1=6, k2=1
+verify with k2 active and k1 previous: {"intact":true,"checked":7,"head":{"sequence":"7","hash":"19395fa4054612ed82d793fed1029004e5767b1488118e44ffaef9b543a65506"}}
+verify with k1 only (k2 not configured): {"intact":false,"checked":6,"brokenAt":"7","problem":"unknown_key","keyId":"k2"}
+checkpoint signed with ACCESS_LOG_CHECKPOINT_JWKS from of-api/.env: {"sequence":"7","kid_matches":true}
+verify against the checkpoint: {"intact":true,"checked":7,"head":{"sequence":"7","hash":"19395fa4054612ed82d793fed1029004e5767b1488118e44ffaef9b543a65506"}}
+
+scratch database open_finance_key_id_migration_check dropped
+exit code: 0
+
+---- driver.mjs ----
+import { execFileSync } from "node:child_process";
+import pg from "<repo>/of-api/node_modules/pg/lib/index.js";
+
+const [, , base, current, scripts] = process.argv;
+process.loadEnvFile(`${current}/.env`);
+const url = new URL(process.env.DATABASE_URL);
+const name = "open_finance_key_id_migration_check";
+const admin = new URL(url);
+admin.pathname = "/postgres";
+const target = new URL(url);
+target.pathname = `/${name}`;
+const sql = async (query) => {
+  const client = new pg.Client({ connectionString: admin.toString() });
+  await client.connect();
+  try { await client.query(query); } finally { await client.end(); }
+};
+const run = (label, cwd, command, args) => {
+  console.log(`\n$ (${label}) ${command} ${args.join(" ")}`);
+  const out = execFileSync(command, args, { cwd, env: { ...process.env, DATABASE_URL: target.toString() }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  process.stdout.write(out.split(url.password).join("<password>"));
+};
+await sql(`DROP DATABASE IF EXISTS ${name}`);
+await sql(`CREATE DATABASE ${name}`);
+console.log(`scratch database ${name} created`);
+try {
+  run("base 57e6cb7", base, "npx", ["prisma", "generate"]);
+  run("base 57e6cb7", base, "npx", ["prisma", "migrate", "deploy"]);
+  run("base 57e6cb7", base, "npx", ["tsx", `${scripts}/write-old.mts`]);
+  run("current tree", current, "npx", ["prisma", "migrate", "deploy"]);
+  run("current tree", current, "npx", ["tsx", `${scripts}/verify-new.mts`]);
+} finally {
+  await sql(`DROP DATABASE IF EXISTS ${name}`);
+  console.log(`\nscratch database ${name} dropped`);
+}
+
+---- write-old.mts ----
+import { AccessLog } from "<scratch>/base/of-api/src/audit/access-log.js";
+import { createDatabase } from "<scratch>/base/of-api/src/db.js";
+
+const db = createDatabase(process.env.DATABASE_URL!);
+const log = new AccessLog(db, Buffer.from(process.env.ACCESS_LOG_HMAC_KEY!, "base64url"));
+for (let index = 0; index < 5; index += 1) {
+  await log.append({ eventType: "data.access", outcome: index % 2 ? "DENIED" : "ALLOWED", subjectId: `legacy-${index}` });
+}
+const result = await log.verify();
+console.log("base code (57e6cb7), entries written before the migration:", JSON.stringify(result));
+await db.$disconnect();
+
+---- verify-new.mts ----
+import { randomBytes } from "node:crypto";
+import { AccessLog } from "<repo>/of-api/src/audit/access-log.js";
+import { AccessLogCheckpoints } from "<repo>/of-api/src/audit/checkpoint.js";
+import { loadConfig } from "<repo>/of-api/src/config.js";
+import { createDatabase } from "<repo>/of-api/src/db.js";
+
+const config = loadConfig(process.env);
+const db = createDatabase(config.databaseUrl);
+const keyIds = async () =>
+  (await db.accessLogEntry.groupBy({ by: ["keyId"], _count: true, orderBy: { keyId: "asc" } })).map((row) => `${row.keyId}=${row._count}`).join(", ");
+console.log("active key id from of-api/.env:", config.accessLog.keys.active.id, "| previous keys:", config.accessLog.keys.previous.length);
+console.log("key ids after the migration:", await keyIds());
+const log = new AccessLog(db, config.accessLog.keys);
+console.log("verify after the migration (current code, key from of-api/.env):", JSON.stringify(await log.verify()));
+await log.append({ eventType: "data.access", outcome: "ALLOWED", subjectId: "after-migration" });
+const rotatedKeys = { active: { id: "k2", key: randomBytes(32) }, previous: [config.accessLog.keys.active] };
+const rotated = new AccessLog(db, rotatedKeys);
+await rotated.append({ eventType: "data.access", outcome: "ALLOWED", subjectId: "after-rotation" });
+console.log("key ids after one entry with k1 and one with a rotated key k2:", await keyIds());
+console.log("verify with k2 active and k1 previous:", JSON.stringify(await rotated.verify()));
+console.log("verify with k1 only (k2 not configured):", JSON.stringify(await log.verify()));
+const checkpoints = new AccessLogCheckpoints(rotated, config.accessLog.checkpointJwks, config.publicBaseUrl);
+const issued = await checkpoints.issue();
+const anchor = await checkpoints.read(issued.checkpoint);
+console.log("checkpoint signed with ACCESS_LOG_CHECKPOINT_JWKS from of-api/.env:", JSON.stringify({ sequence: issued.sequence, kid_matches: issued.kid === config.accessLog.checkpointJwks.keys[0]!.kid }));
+console.log("verify against the checkpoint:", JSON.stringify(await rotated.verify({ checkpoint: anchor })));
+await db.$disconnect();

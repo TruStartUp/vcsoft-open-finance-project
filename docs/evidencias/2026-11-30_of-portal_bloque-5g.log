@@ -1,0 +1,59 @@
+$ npm test && npm run build
+
+> of-portal@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <repo>/of-portal
+
+ ✓ test/nit.test.ts > NIT check digit > matches the API algorithm 1ms
+ ✓ test/nit.test.ts > JWKS parsing > accepts public signing keys and refuses private material 1ms
+ ✓ test/config.test.ts > portal configuration > accepts only absolute http(s) API URLs and drops trailing slashes 1ms
+ ✓ test/config.test.ts > portal configuration > prefers the runtime config.json and falls back to the build-time URL 3ms
+ ✓ test/public-pages.test.tsx > public pages > lists the sandbox test consumers from the simulated source 104ms
+ ✓ test/public-pages.test.tsx > public pages > explains when the deployment has no simulated source 10ms
+ ✓ test/public-pages.test.tsx > public pages > links the browsable specification and the consumer panel of the API without duplicating them 36ms
+ ✓ test/public-pages.test.tsx > public pages > renders the integration guide with examples that point to the configured API 24ms
+ ✓ test/public-pages.test.tsx > public pages > shows a not found page for unknown paths 4ms
+ ✓ test/admin-session.test.tsx > admin session > keeps the token only in memory: no storage, no cookie, no URL, and a remount asks again 220ms
+ ✓ test/admin-session.test.tsx > admin session > rejects an invalid token without entering 70ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > lists the pending third parties by default 223ms
+ ✓ test/registration.test.tsx > enablement request form > validates every field before sending anything 283ms
+ ✓ test/registration.test.tsx > enablement request form > rejects malformed JWKS JSON and requires the JWKS URI when that option is chosen 71ms
+ ✓ test/admin-traceability.test.tsx > access log > pages through the entries and shows when the chain is intact 225ms
+ ✓ test/admin-traceability.test.tsx > access log > says where a broken chain breaks 93ms
+ ✓ test/admin-traceability.test.tsx > access log > tells an entry sealed with a key that is no longer configured apart from an alteration 90ms
+ ✓ test/admin-session.test.tsx > admin session > forgets the token when the officer signs out 131ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > enables a pending third party with the admin token and the officer 229ms
+ ✓ test/admin-traceability.test.tsx > access log > sends the filters to the API 136ms
+ ✓ test/admin-traceability.test.tsx > notifications > queues a failed notification again through the retry route 93ms
+ ✓ test/admin-session.test.tsx > admin session > goes back to the sign-in form when the API answers 401 126ms
+ ✓ test/admin-session.test.tsx > admin session > validates the officer name before calling the API 111ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > requires a reason to suspend and to revoke, then sends it 308ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > shows the API refusal of a lifecycle change 134ms
+ ✓ test/admin-traceability.test.tsx > consents > shows the evidence and history, and revokes with a mandatory reason 220ms
+ ✓ test/admin-traceability.test.tsx > portability requests > lists the requests with the third party name 74ms
+ ✓ test/registration.test.tsx > enablement request form > sends the registration and shows the pending third party and its client_id 414ms
+ ✓ test/registration.test.tsx > enablement request form > shows the API validation details next to the field names 359ms
+ ✓ test/registration.test.tsx > enablement request form > explains an already registered tax id and the rate limit 477ms
+
+ Test Files  7 passed (7)
+      Tests  30 passed (30)
+   Start at  21:51:12
+   Duration  2.77s (transform 680ms, setup 1.05s, import 951ms, tests 4.28s, environment 4.92s)
+
+
+> of-portal@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 50 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.65 kB │ gzip:  0.39 kB
+dist/assets/index-Dk19LpvY.css    7.25 kB │ gzip:  2.29 kB
+dist/assets/index-BtBH4ZkU.js   300.13 kB │ gzip: 90.06 kB
+
+✓ built in 85ms
+exit code: 0

@@ -1,0 +1,44 @@
+$ npm run -s stress -- e1
+
+== Stress run 2026-12-01T01:46:42.249Z: e1 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E1. Product data reads with DPoP under increasing concurrency ==
+  criteria (fixed before the run): 0 errors at every level; p95 <= 500 ms up to concurrency 50; >= 200 req/s at 50; every 200 with exactly one ALLOWED entry in the chain and no entry for anything refused; chain intact
+  . concurrency 1: 100 consents of 5 third parties (100 tokens refreshed), 20.0 s
+    data reads: 5379 req, 268.9 req/s, p50 3.4 ms, p95 4.4 ms, p99 5.5 ms, max 10.8 ms, errors 0, statuses {"200":5379}
+    chain entries appended during the level: 5379 (268.9 entries/s)
+  . concurrency 10: 100 consents of 5 third parties (100 tokens refreshed), 20.0 s
+    data reads: 11308 req, 565.1 req/s, p50 17.4 ms, p95 19.7 ms, p99 24.9 ms, max 37.7 ms, errors 0, statuses {"200":11308}
+    chain entries appended during the level: 11308 (565.1 entries/s)
+  . concurrency 50: 100 consents of 5 third parties (100 tokens refreshed), 20.1 s
+    data reads: 10722 req, 534.3 req/s, p50 91.7 ms, p95 105.1 ms, p99 118.1 ms, max 132.9 ms, errors 0, statuses {"200":10722}
+    chain entries appended during the level: 10722 (534.3 entries/s)
+  . concurrency 100: 100 consents of 5 third parties (100 tokens refreshed), 20.1 s
+    data reads: 10239 req, 508.6 req/s, p50 194.9 ms, p95 212.3 ms, p99 222.6 ms, max 267.1 ms, errors 0, statuses {"200":10239}
+    chain entries appended during the level: 10239 (508.6 entries/s)
+  . open-finance-api: 164 samples, CPU avg 94.5% max 113.4%, memory first 154.4 MiB, max 260.7 MiB, last 260.2 MiB
+  . open-finance-postgres: 164 samples, CPU avg 36.0% max 52.2%, memory first 177.8 MiB, max 179.3 MiB, last 178.1 MiB
+
+== E1 checks ==
+  PASS concurrency 1: no errors -> 0
+  PASS concurrency 1: p95 <= 500 ms -> 4.4 ms
+  PASS concurrency 10: no errors -> 0
+  PASS concurrency 10: p95 <= 500 ms -> 19.7 ms
+  PASS concurrency 50: no errors -> 0
+  PASS concurrency 50: p95 <= 500 ms -> 105.1 ms
+  PASS concurrency 50: >= 200 req/s -> 534.3 req/s
+  PASS concurrency 100: no errors -> 0
+  . responses: 37648; data.access entries with this run's request ids: 37648 (0 denied)
+  PASS every 200 has exactly one ALLOWED data.access entry with its request id -> {"served_with_entry":37648,"served_without_entry":[]}
+  PASS no refused request has an ALLOWED entry, and no request id is recorded twice -> {"refused_with_allowed":0,"duplicated":0}
+  . the entries name 5 third parties and 100 consents
+  . chain grew from 145639 to 183687 entries
+  PASS GET /admin/access-log/verify reports the chain intact -> {"checked":183687,"ms":1666}
+  PASS sequences are contiguous (count = max = distinct) -> {"entries":183687,"maxSequence":183687,"distinct":183687}
+
+== Result: all checks passed ==
+exit code: 0

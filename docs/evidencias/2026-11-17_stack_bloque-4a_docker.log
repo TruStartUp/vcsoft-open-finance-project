@@ -1,0 +1,444 @@
+$ docker compose up -d --build
+ Image open-finance-api-tools Building 
+ Image open-finance-api Building 
+ Image open-finance-portal Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.70kB done
+#1 DONE 0.0s
+
+#2 [migrate internal] load build definition from Dockerfile
+#2 transferring dockerfile: 606B done
+#2 DONE 0.0s
+
+#3 [portal internal] load build definition from Dockerfile
+#3 transferring dockerfile: 536B done
+#3 DONE 0.0s
+
+#4 [migrate internal] load metadata for docker.io/library/node:22-alpine
+#4 DONE 0.0s
+
+#5 [migrate internal] load .dockerignore
+#5 transferring context: 111B done
+#5 DONE 0.0s
+
+#6 [api build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#6 DONE 0.0s
+
+#7 [api internal] load build context
+#7 transferring context: 4.21kB done
+#7 DONE 0.0s
+
+#8 [migrate build 2/9] WORKDIR /app
+#8 CACHED
+
+#9 [migrate build 3/9] COPY package.json package-lock.json prisma.config.ts ./
+#9 CACHED
+
+#10 [migrate build 4/9] COPY prisma ./prisma
+#10 CACHED
+
+#11 [migrate build 5/9] RUN npm ci
+#11 CACHED
+
+#12 [api build 6/9] COPY tsconfig.json tsconfig.build.json openapi.yaml ./
+#12 DONE 0.0s
+
+#13 [migrate build 7/9] COPY src ./src
+#13 DONE 0.0s
+
+#14 [api build 8/9] COPY vendor ./vendor
+#14 DONE 0.0s
+
+#15 [api build 9/9] RUN npm run build
+#15 0.204 
+#15 0.204 > of-api@0.1.0 build
+#15 0.204 > tsc -p tsconfig.build.json
+#15 0.204 
+#15 ...
+
+#16 [portal internal] load metadata for docker.io/library/nginx:1.30.2-alpine
+#16 DONE 0.4s
+
+#6 [portal build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 0.0s done
+#6 DONE 0.0s
+
+#17 [portal internal] load .dockerignore
+#17 transferring context: 104B done
+#17 DONE 0.0s
+
+#18 [portal internal] load build context
+#18 transferring context: 2.90kB done
+#18 DONE 0.0s
+
+#19 [portal runtime 1/4] FROM docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
+#19 resolve docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898 done
+#19 DONE 0.0s
+
+#20 [portal runtime 2/4] COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+#20 CACHED
+
+#21 [portal build 5/6] COPY . .
+#21 CACHED
+
+#22 [portal runtime 3/4] COPY --chmod=0755 docker/05-portal-config.sh /docker-entrypoint.d/05-portal-config.sh
+#22 CACHED
+
+#23 [portal build 4/6] RUN npm ci
+#23 CACHED
+
+#8 [portal build 2/9] WORKDIR /app
+#8 CACHED
+
+#24 [portal build 3/6] COPY package.json package-lock.json ./
+#24 CACHED
+
+#25 [portal build 6/6] RUN npm run build
+#25 CACHED
+
+#26 [portal runtime 4/4] COPY --from=build /app/dist /usr/share/nginx/html
+#26 CACHED
+
+#27 [portal] exporting to image
+#27 exporting layers done
+#27 exporting manifest sha256:d564861882c49b089b8313d80eff977fbcbc49368842f2d26d8b324d7b8d188a done
+#27 exporting config sha256:da1bd2575f9c8284c2d2a7ac2f5272004eafc6788e698270280a7ab9eee26fd3 done
+#27 exporting attestation manifest sha256:cd565f30d6791140be44c50ee020226c0e7c509aacfcf81730949a68c4c1d1e7 done
+#27 exporting manifest list sha256:9d6a364a27bed5b29d493026eb29f59abbaec75e8ba4b758507218b1cf090c48 done
+#27 naming to docker.io/library/open-finance-portal:latest done
+#27 unpacking to docker.io/library/open-finance-portal:latest done
+#27 DONE 0.0s
+
+#28 [portal] resolving provenance for metadata file
+#28 DONE 0.0s
+
+#15 [api build 9/9] RUN npm run build
+#15 DONE 2.2s
+
+#29 [migrate] exporting to image
+#29 exporting layers 0.2s done
+#29 ...
+
+#30 [api runtime 6/7] COPY --from=build /app/openapi.yaml ./
+#30 CACHED
+
+#31 [api runtime 3/7] COPY package.json package-lock.json ./
+#31 CACHED
+
+#32 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#32 CACHED
+
+#33 [api runtime 5/7] COPY --from=build /app/dist ./dist
+#33 CACHED
+
+#34 [api runtime 7/7] COPY --from=build /app/vendor ./vendor
+#34 CACHED
+
+#35 [api] exporting to image
+#35 exporting layers done
+#35 exporting manifest sha256:8c0b3c53c44b645eb23e0487a43da47cd256a7f373de095575ee985e06f791be done
+#35 exporting config sha256:16259613e1bd2b5c5025f7fa6ad3577308376b52ae531a68ce04d53df13a6eaf done
+#35 exporting attestation manifest sha256:e6aa65d7188ff1fd2672a8e18078b24d8a9185d725422b0ed5f5c1e9f7bef2fd 0.0s done
+#35 exporting manifest list sha256:160f23055851def7a88bdbe347aeaad26fa9e6b0ad7cf5e7e9ad0567dd44dfd7 done
+#35 naming to docker.io/library/open-finance-api:latest done
+#35 unpacking to docker.io/library/open-finance-api:latest done
+#35 DONE 0.1s
+
+#29 [migrate] exporting to image
+#29 exporting manifest sha256:5c2a0d350e3c368b75c22fdc4ec4507a66f96596ee98dbc0b62068e40c94327a done
+#29 exporting config sha256:54f0c1bfb657742157b895da05d734c6c41a0aee6a9704cca78c82022867532a done
+#29 exporting attestation manifest sha256:a09bb1cc26a9d0ddfae6f4aa93aaf4b5a91641502939dec64e0e077cb572af2a done
+#29 exporting manifest list sha256:1ed290fae387fb142ecfb0dcbc7c78a8c0eeef37678bd525370d4a1d814d6e1b done
+#29 naming to docker.io/library/open-finance-api-tools:latest done
+#29 unpacking to docker.io/library/open-finance-api-tools:latest 0.1s done
+#29 DONE 0.3s
+
+#36 [api] resolving provenance for metadata file
+#36 DONE 0.0s
+
+#37 [migrate] resolving provenance for metadata file
+#37 DONE 0.0s
+ Image open-finance-api-tools Built 
+ Image open-finance-api Built 
+ Image open-finance-portal Built 
+ Volume open-finance_open-finance-postgres-data Creating 
+ Network open-finance_default Creating 
+ Volume open-finance_open-finance-postgres-data Creating 
+ Network open-finance_default Creating 
+ Volume open-finance_open-finance-postgres-data Created 
+ Volume open-finance_open-finance-postgres-data Created 
+ Network open-finance_default Created 
+ Network open-finance_default Created 
+ Container open-finance-postgres Creating 
+ Container open-finance-postgres Created 
+ Container open-finance-migrate-1 Creating 
+ Container open-finance-migrate-1 Created 
+ Container open-finance-api Creating 
+ Container open-finance-api Created 
+ Container open-finance-portal Creating 
+ Container open-finance-portal Created 
+ Container open-finance-postgres Starting 
+ Container open-finance-postgres Started 
+ Container open-finance-postgres Waiting 
+ Container open-finance-postgres Healthy 
+ Container open-finance-migrate-1 Starting 
+ Container open-finance-migrate-1 Started 
+ Container open-finance-migrate-1 Waiting 
+ Container open-finance-migrate-1 Exited 
+ Container open-finance-api Starting 
+ Container open-finance-api Started 
+ Container open-finance-api Waiting 
+ Container open-finance-api Healthy 
+ Container open-finance-portal Starting 
+ Container open-finance-portal Started 
+
+$ docker compose ps --format 'table {{.Service}}	{{.Image}}	{{.Status}}	{{.Ports}}'
+SERVICE    IMAGE                 STATUS                                     PORTS
+api        open-finance-api      Up 5 seconds (healthy)                     0.0.0.0:3070->3070/tcp, [::]:3070->3070/tcp
+portal     open-finance-portal   Up Less than a second (health: starting)   0.0.0.0:3071->3071/tcp, [::]:3071->3071/tcp
+postgres   postgres:16-alpine    Up 13 seconds (healthy)                    127.0.0.1:5462->5462/tcp
+
+$ docker compose logs --no-color migrate
+migrate-1  | Loaded Prisma config from prisma.config.ts.
+migrate-1  | 
+migrate-1  | Prisma schema loaded from prisma/schema.prisma.
+migrate-1  | Datasource "db": PostgreSQL database "open_finance", schema "public" at "postgres:5462"
+migrate-1  | 
+migrate-1  | 4 migrations found in prisma/migrations
+migrate-1  | 
+migrate-1  | Applying migration `20261117214904_init`
+migrate-1  | Applying migration `20261117230000_consent_manager_and_chained_access_log`
+migrate-1  | Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+migrate-1  | Applying migration `20261118090000_public_route_rate_limits`
+migrate-1  | 
+migrate-1  | The following migration(s) have been applied:
+migrate-1  | 
+migrate-1  | migrations/
+migrate-1  |   └─ 20261117214904_init/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261117230000_consent_manager_and_chained_access_log/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261117235900_data_api_portability_and_consent_notifications/
+migrate-1  |     └─ migration.sql
+migrate-1  |   └─ 20261118090000_public_route_rate_limits/
+migrate-1  |     └─ migration.sql
+migrate-1  | 
+migrate-1  | All migrations have been successfully applied.
+migrate-1  | Demo third party 900000001-2 is enabled with client_id KxnF1vcPrqGA1Z2cr7QK52_u; its private key is in .local/demo-third-party.json
+
+$ curl -sS -i http://localhost:3070/health
+HTTP/1.1 200 OK
+X-Request-Id: 88522d5a-ae6a-4c07-8743-11c1d35ead71
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Cache-Control: no-store
+Content-Type: application/json; charset=utf-8
+Content-Length: 96
+ETag: W/"60-iwamEcoBWGHwbwFdK7LqIhcmhPQ"
+Date: Tue, 17 Nov 2026 23:38:42 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"status":"ok","checks":{"database":"ok","customer_data_source":"ok"},"data_source":"simulated"}
+$ curl -sS http://localhost:3070/oauth/.well-known/openid-configuration | python3 -m json.tool
+{
+    "authorization_endpoint": "http://localhost:3070/oauth/auth",
+    "claims_parameter_supported": false,
+    "claims_supported": [
+        "sub",
+        "sid",
+        "auth_time",
+        "iss"
+    ],
+    "code_challenge_methods_supported": [
+        "S256"
+    ],
+    "grant_types_supported": [
+        "authorization_code",
+        "refresh_token",
+        "client_credentials"
+    ],
+    "issuer": "http://localhost:3070/oauth",
+    "jwks_uri": "http://localhost:3070/oauth/jwks",
+    "authorization_response_iss_parameter_supported": true,
+    "response_modes_supported": [
+        "form_post",
+        "fragment",
+        "query"
+    ],
+    "response_types_supported": [
+        "code"
+    ],
+    "scopes_supported": [
+        "openid",
+        "offline_access",
+        "customer_data",
+        "consents",
+        "applications"
+    ],
+    "subject_types_supported": [
+        "public"
+    ],
+    "token_endpoint_auth_methods_supported": [
+        "private_key_jwt"
+    ],
+    "token_endpoint_auth_signing_alg_values_supported": [
+        "PS256",
+        "ES256"
+    ],
+    "token_endpoint": "http://localhost:3070/oauth/token",
+    "id_token_signing_alg_values_supported": [
+        "ES256"
+    ],
+    "pushed_authorization_request_endpoint": "http://localhost:3070/oauth/request",
+    "require_pushed_authorization_requests": true,
+    "request_uri_parameter_supported": false,
+    "introspection_endpoint": "http://localhost:3070/oauth/token/introspection",
+    "dpop_signing_alg_values_supported": [
+        "ES256",
+        "PS256"
+    ],
+    "revocation_endpoint": "http://localhost:3070/oauth/token/revocation",
+    "authorization_details_types_supported": [
+        "customer_data_access"
+    ],
+    "claim_types_supported": [
+        "normal"
+    ]
+}
+
+$ curl -sS -D - -o /tmp/of-docs.html http://localhost:3070/api/docs; grep -o '<script[^>]*src=[^>]*>' /tmp/of-docs.html
+HTTP/1.1 200 OK
+X-Request-Id: 328c8ff6-6bb4-49ec-a493-6d43a03110cd
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Content-Security-Policy: default-src 'none'; script-src 'nonce-RP1K8G+EHkPeoMFVCFrOqQ==' 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+Cache-Control: no-store
+Content-Type: text/html; charset=utf-8
+Content-Length: 741
+ETag: W/"2e5-ewLG8c+WaKIaQ6yJItICuYub9CA"
+Date: Tue, 17 Nov 2026 23:38:42 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+<script src="/api/docs/scalar.js" nonce="RP1K8G+EHkPeoMFVCFrOqQ==">
+
+$ curl -sS -o /tmp/of-scalar.js -w 'status=%{http_code} content_type=%{content_type} bytes=%{size_download}
+' http://localhost:3070/api/docs/scalar.js; shasum -a 256 /tmp/of-scalar.js | cut -d' ' -f1
+status=200 content_type=text/javascript; charset=utf-8 bytes=4858049
+dcb027152bf20bf2f6dcd66e8f9fb073c1a9e274cf0b94b939a7d99ab8947060
+
+$ curl -sS -o /dev/null -w 'status=%{http_code} content_type=%{content_type}
+' http://localhost:3070/api/openapi.yaml
+status=200 content_type=application/yaml; charset=utf-8
+
+$ curl -sS -i http://localhost:3071/
+HTTP/1.1 200 OK
+Server: nginx
+Date: Tue, 17 Nov 2026 23:38:42 GMT
+Content-Type: text/html; charset=utf-8
+Content-Length: 654
+Last-Modified: Tue, 17 Nov 2026 23:37:56 GMT
+Connection: keep-alive
+ETag: "6afce554-28e"
+Expires: Tue, 17 Nov 2026 23:38:41 GMT
+Cache-Control: no-cache
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:3070; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Accept-Ranges: bytes
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Portal del módulo de finanzas abiertas: documentación para terceros, solicitud de habilitación, entorno de pruebas y administración." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Finanzas abiertas · Portal</title>
+    <script type="module" crossorigin src="/assets/index-Ac3Kaa1l.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-Dk19LpvY.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+
+$ curl -sS -i http://localhost:3071/config.json
+HTTP/1.1 200 OK
+Server: nginx
+Date: Tue, 17 Nov 2026 23:38:42 GMT
+Content-Type: application/json
+Content-Length: 39
+Last-Modified: Tue, 17 Nov 2026 23:38:42 GMT
+Connection: keep-alive
+ETag: "6afce582-27"
+Expires: Tue, 17 Nov 2026 23:38:41 GMT
+Cache-Control: no-cache
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:3070; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Accept-Ranges: bytes
+
+{"apiBaseUrl":"http://localhost:3070"}
+
+$ curl -sS -i http://localhost:3071/healthz
+HTTP/1.1 200 OK
+Server: nginx
+Date: Tue, 17 Nov 2026 23:38:42 GMT
+Content-Type: text/plain; charset=utf-8
+Content-Length: 3
+Connection: keep-alive
+Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:3070; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+
+ok
+
+$ curl -sS -o /dev/null -w 'status=%{http_code} content_type=%{content_type}
+' http://localhost:3071/admin
+status=200 content_type=text/html; charset=utf-8
+
+$ curl -sS -i -X OPTIONS -H 'Origin: http://localhost:3071' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' http://localhost:3070/admin/third-parties
+HTTP/1.1 204 No Content
+X-Request-Id: 504407e5-aff4-4975-971b-36036ae74f35
+X-Content-Type-Options: nosniff
+Referrer-Policy: no-referrer
+X-Frame-Options: DENY
+Vary: Origin
+Access-Control-Allow-Origin: http://localhost:3071
+Access-Control-Expose-Headers: Retry-After, X-Request-Id
+Access-Control-Allow-Methods: GET, POST, OPTIONS
+Access-Control-Allow-Headers: authorization, content-type, x-admin-actor, x-request-id
+Access-Control-Max-Age: 600
+Date: Tue, 17 Nov 2026 23:38:42 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+
+$ curl -sS http://localhost:3070/sandbox/consumers | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["data_source"], len(d["data"]), "test consumers")'
+simulated 40 test consumers
+
+$ docker compose stop
+ Container open-finance-portal Stopping 
+ Container open-finance-portal Stopped 
+ Container open-finance-api Stopping 
+ Container open-finance-api Stopped 
+ Container open-finance-migrate-1 Stopping 
+ Container open-finance-migrate-1 Stopped 
+ Container open-finance-postgres Stopping 
+ Container open-finance-postgres Stopped 
+
+$ docker compose ps -a --format 'table {{.Service}}	{{.Status}}'
+SERVICE    STATUS
+api        Exited (0) Less than a second ago
+migrate    Exited (0) 7 seconds ago
+portal     Exited (0) Less than a second ago
+postgres   Exited (0) Less than a second ago
+

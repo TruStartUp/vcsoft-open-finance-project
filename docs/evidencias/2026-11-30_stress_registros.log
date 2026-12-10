@@ -1,0 +1,22 @@
+$ npm run -s stress -- logs
+
+== Stress run 2026-12-01T01:58:48.765Z: logs ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== Personal data and secrets in the API log ==
+  criteria (fixed before the run): no access or refresh token, DPoP proof, client assertion, session cookie, document number, name or email of a simulated consumer in the API log
+  . traffic: 500 data reads, token refreshes for 77 consents, one consumer panel sign-in, one request with an invalid proof (401)
+  . API log lines written during the run: 631; lines with "[redacted]": 604
+  PASS no log line contains a JWT (proof, assertion or signed token) -> 0
+  PASS no log line contains an access or refresh token of the run -> 0
+  PASS no log line contains a consumer session cookie -> 0
+  PASS no log line contains a consumer's document number -> 0
+  PASS no log line contains a consumer's family names -> 0
+  PASS no log line contains an email address -> 0
+  . what the log does keep per request: method, path, status, timing, request id and the client address and port (needed for security review; covered by the entity's log retention policy)
+
+== Result: all checks passed ==
+exit code: 0

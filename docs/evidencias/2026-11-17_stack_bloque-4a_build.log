@@ -1,0 +1,257 @@
+$ docker compose build --no-cache --progress plain
+--progress is a global compose flag, better use `docker compose --progress xx build ...
+ Image open-finance-api-tools Building 
+ Image open-finance-api Building 
+ Image open-finance-portal Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.77kB done
+#1 DONE 0.0s
+
+#2 [portal internal] load build definition from Dockerfile
+#2 transferring dockerfile: 536B done
+#2 DONE 0.0s
+
+#3 [api internal] load build definition from Dockerfile
+#3 transferring dockerfile: 606B done
+#3 DONE 0.0s
+
+#4 [migrate internal] load metadata for docker.io/library/node:22-alpine
+#4 DONE 0.0s
+
+#5 [migrate internal] load .dockerignore
+#5 transferring context: 111B done
+#5 DONE 0.0s
+
+#6 [migrate build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#7 [api build 2/9] WORKDIR /app
+#7 CACHED
+
+#8 [migrate internal] load build context
+#8 transferring context: 4.21kB done
+#8 DONE 0.0s
+
+#9 [api runtime 3/7] COPY package.json package-lock.json ./
+#9 DONE 0.0s
+
+#10 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#10 ...
+
+#11 [migrate build 3/9] COPY package.json package-lock.json prisma.config.ts ./
+#11 DONE 0.1s
+
+#12 [migrate build 4/9] COPY prisma ./prisma
+#12 DONE 0.0s
+
+#13 [migrate build 5/9] RUN npm ci
+#13 ...
+
+#14 [portal internal] load metadata for docker.io/library/nginx:1.30.2-alpine
+#14 DONE 0.5s
+
+#6 [portal build 1/9] FROM docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402
+#6 resolve docker.io/library/node:22-alpine@sha256:0a7108bf6c7bf5de370ffb1a3ed6be93d405b43ff159f681a8d18c0e2bc2e402 done
+#6 DONE 0.0s
+
+#7 [portal build 2/9] WORKDIR /app
+#7 CACHED
+
+#15 [portal internal] load .dockerignore
+#15 transferring context: 104B done
+#15 DONE 0.0s
+
+#16 [portal internal] load build context
+#16 transferring context: 2.90kB done
+#16 DONE 0.0s
+
+#17 [portal runtime 1/4] FROM docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898
+#17 resolve docker.io/library/nginx:1.30.2-alpine@sha256:5f979dcfed4ce6461873f087e8c980d6e29b084b9e8776d9704a7e989b5f4898 0.0s done
+#17 CACHED
+
+#18 [portal runtime 2/4] COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+#18 DONE 0.0s
+
+#19 [portal build 3/6] COPY package.json package-lock.json ./
+#19 DONE 0.0s
+
+#20 [portal runtime 3/4] COPY --chmod=0755 docker/05-portal-config.sh /docker-entrypoint.d/05-portal-config.sh
+#20 DONE 0.0s
+
+#21 [portal build 4/6] RUN npm ci
+#21 3.232 
+#21 3.232 added 116 packages, and audited 117 packages in 3s
+#21 3.232 
+#21 3.232 26 packages are looking for funding
+#21 3.232   run `npm fund` for details
+#21 3.240 
+#21 3.240 6 high severity vulnerabilities
+#21 3.240 
+#21 3.240 To address issues that do not require attention, run:
+#21 3.240   npm audit fix
+#21 3.240 
+#21 3.240 To address all issues (including breaking changes), run:
+#21 3.240   npm audit fix --force
+#21 3.240 
+#21 3.240 Run `npm audit` for details.
+#21 3.241 npm notice
+#21 3.241 npm notice New major version of npm available! 10.9.9 -> 12.2.2
+#21 3.241 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.2
+#21 3.241 npm notice To update run: npm install -g npm@12.2.2
+#21 3.241 npm notice
+#21 DONE 3.9s
+
+#10 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#10 ...
+
+#22 [portal build 5/6] COPY . .
+#22 DONE 0.1s
+
+#23 [portal build 6/6] RUN npm run build
+#23 0.185 
+#23 0.185 > of-portal@0.1.0 build
+#23 0.185 > tsc --noEmit && vite build
+#23 0.185 
+#23 ...
+
+#10 [api runtime 4/7] RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+#10 5.744 
+#10 5.744 added 265 packages, and audited 266 packages in 6s
+#10 5.744 
+#10 5.744 55 packages are looking for funding
+#10 5.744   run `npm fund` for details
+#10 5.745 
+#10 5.745 found 0 vulnerabilities
+#10 5.745 npm notice
+#10 5.745 npm notice New major version of npm available! 10.9.9 -> 12.2.2
+#10 5.745 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.2
+#10 5.745 npm notice To update run: npm install -g npm@12.2.2
+#10 5.745 npm notice
+#10 5.841 npm warn using --force Recommended protections disabled.
+#10 DONE 6.3s
+
+#13 [migrate build 5/9] RUN npm ci
+#13 ...
+
+#23 [portal build 6/6] RUN npm run build
+#23 2.632 vite v8.3.5 building client environment for production...
+#23 2.643 transforming...
+#23 2.691 ✓ 50 modules transformed.
+#23 2.722 rendering chunks...
+#23 2.748 computing gzip size...
+#23 2.752 dist/index.html                   0.65 kB │ gzip:  0.39 kB
+#23 2.752 dist/assets/index-Dk19LpvY.css    7.25 kB │ gzip:  2.29 kB
+#23 2.752 dist/assets/index-Ac3Kaa1l.js   298.55 kB │ gzip: 89.58 kB
+#23 2.752 
+#23 2.752 ✓ built in 120ms
+#23 DONE 2.8s
+
+#24 [portal runtime 4/4] COPY --from=build /app/dist /usr/share/nginx/html
+#24 DONE 0.0s
+
+#25 [portal] exporting to image
+#25 exporting layers 0.0s done
+#25 exporting manifest sha256:a3496751196868593da9ac86cdbb7618766828b51f08a2f7e97a6eee9444c8f8 done
+#25 exporting config sha256:d0a072a83bde4a1d3ae2b1c3fa4ee03437d7b6ef55a4c0c27a304171acfe077c done
+#25 exporting attestation manifest sha256:c3c3e646b3d5538f74e4613eb17c0a726c18b5cf8a4a2e84c78e05c9b13c0220 done
+#25 exporting manifest list sha256:f5e82939dfcd9235425c6a77598d62b049ff5cb9ce94dc659a8f0ea047378382 done
+#25 naming to docker.io/library/open-finance-portal:latest done
+#25 unpacking to docker.io/library/open-finance-portal:latest 0.0s done
+#25 DONE 0.1s
+
+#26 [portal] resolving provenance for metadata file
+#26 DONE 0.0s
+
+#13 [migrate build 5/9] RUN npm ci
+#13 8.073 
+#13 8.073 > of-api@0.1.0 postinstall
+#13 8.073 > prisma generate
+#13 8.073 
+#13 8.571 Loaded Prisma config from prisma.config.ts.
+#13 8.571 
+#13 8.660 Prisma schema loaded from prisma/schema.prisma.
+#13 8.794 
+#13 8.794 ✔ Generated Prisma Client (7.10.1) to ./src/generated/prisma in 81ms
+#13 8.794 
+#13 8.848 
+#13 8.848 added 340 packages, and audited 341 packages in 9s
+#13 8.848 
+#13 8.848 76 packages are looking for funding
+#13 8.848   run `npm fund` for details
+#13 8.856 
+#13 8.856 5 high severity vulnerabilities
+#13 8.856 
+#13 8.856 To address issues that do not require attention, run:
+#13 8.856   npm audit fix
+#13 8.856 
+#13 8.856 To address all issues (including breaking changes), run:
+#13 8.856   npm audit fix --force
+#13 8.856 
+#13 8.856 Run `npm audit` for details.
+#13 8.857 npm notice
+#13 8.857 npm notice New major version of npm available! 10.9.9 -> 12.2.2
+#13 8.857 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.2
+#13 8.857 npm notice To update run: npm install -g npm@12.2.2
+#13 8.857 npm notice
+#13 DONE 8.9s
+
+#27 [api build 6/9] COPY tsconfig.json tsconfig.build.json openapi.yaml ./
+#27 DONE 0.1s
+
+#28 [migrate build 7/9] COPY src ./src
+#28 DONE 0.0s
+
+#29 [migrate build 8/9] COPY vendor ./vendor
+#29 DONE 0.0s
+
+#30 [migrate build 9/9] RUN npm run build
+#30 0.140 
+#30 0.140 > of-api@0.1.0 build
+#30 0.140 > tsc -p tsconfig.build.json
+#30 0.140 
+#30 DONE 2.0s
+
+#31 [api runtime 5/7] COPY --from=build /app/dist ./dist
+#31 DONE 0.1s
+
+#32 [api runtime 6/7] COPY --from=build /app/openapi.yaml ./
+#32 DONE 0.0s
+
+#33 [api runtime 7/7] COPY --from=build /app/vendor ./vendor
+#33 DONE 0.0s
+
+#34 [migrate] exporting to image
+#34 ...
+
+#35 [api] exporting to image
+#35 exporting layers 7.8s done
+#35 exporting manifest sha256:74f1bd3d8da602fce615fd063b7bf6bf47d16d6869823736e908e05bfdfbd477 done
+#35 exporting config sha256:2f8a016701b59153f3b4ed195e3dd1110c2ffc289fa6219ad2ab2f7261de4eab done
+#35 exporting attestation manifest sha256:f7bf5e4317d9fc50ebf8f81fa28a299e6dc426666a21d9a38dcf857512efd4fa done
+#35 exporting manifest list sha256:b93269cf9764cd27f41c75777b007502382b09416e80582083d2a43f66032ffe done
+#35 naming to docker.io/library/open-finance-api:latest done
+#35 unpacking to docker.io/library/open-finance-api:latest
+#35 unpacking to docker.io/library/open-finance-api:latest 1.8s done
+#35 DONE 9.6s
+
+#36 [api] resolving provenance for metadata file
+#36 DONE 0.0s
+
+#34 [migrate] exporting to image
+#34 exporting layers 12.9s done
+#34 exporting manifest sha256:5c5b072697e82a04f85284446828b022b40f83146db25e72223635ccaf76c208 0.0s done
+#34 exporting config sha256:5e150a4ec84044649d7b872f017fde22352fd75db751f756fdaba036a78fdb68 0.0s done
+#34 exporting attestation manifest sha256:44dbbebf8a3b31077d2498380ca08572162dbb6ec81bbd8cf27cd5b7e835c0d9 0.0s done
+#34 exporting manifest list sha256:2cd37bc72e942b8a4bd09cbbb08b29e4386f27edee906c977aee5c4d681607f0 0.0s done
+#34 naming to docker.io/library/open-finance-api-tools:latest done
+#34 unpacking to docker.io/library/open-finance-api-tools:latest
+#34 unpacking to docker.io/library/open-finance-api-tools:latest 3.3s done
+#34 DONE 16.3s
+
+#37 [migrate] resolving provenance for metadata file
+#37 DONE 0.0s
+ Image open-finance-api Built 
+ Image open-finance-api-tools Built 
+ Image open-finance-portal Built 
+exit code: 0

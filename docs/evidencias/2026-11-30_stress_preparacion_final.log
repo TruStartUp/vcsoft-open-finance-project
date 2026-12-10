@@ -1,0 +1,16 @@
+$ npm run -s stress -- setup
+
+== Stress run 2026-12-01T03:06:02.617Z: setup ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== Setup: 5 third parties with 20 consents each ==
+  . 40 simulated consumers available
+  PASS third parties registered and enabled -> 5
+  . full consent flows: 100, concurrency 10, p50 185.2 ms, p95 359.9 ms
+  PASS every consent flow ended with a DPoP-bound token and a consent_id -> {"consents":100,"failures":[]}
+  PASS every consent is active in the database
+
+== Result: all checks passed ==

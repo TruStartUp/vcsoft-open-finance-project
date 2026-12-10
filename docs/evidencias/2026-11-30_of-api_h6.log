@@ -1,0 +1,404 @@
+$ npm run typecheck && npm test
+
+> of-api@0.1.0 typecheck
+> tsc --noEmit
+
+
+> of-api@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <repo>/of-api
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "open_finance_test", schema "public" at "localhost:5462"
+
+5 migrations found in prisma/migrations
+
+Applying migration `20261117214904_init`
+Applying migration `20261117230000_consent_manager_and_chained_access_log`
+Applying migration `20261117235900_data_api_portability_and_consent_notifications`
+Applying migration `20261118090000_public_route_rate_limits`
+Applying migration `20261130090000_access_log_key_id`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261117214904_init/
+    └─ migration.sql
+  └─ 20261117230000_consent_manager_and_chained_access_log/
+    └─ migration.sql
+  └─ 20261117235900_data_api_portability_and_consent_notifications/
+    └─ migration.sql
+  └─ 20261118090000_public_route_rate_limits/
+    └─ migration.sql
+  └─ 20261130090000_access_log_key_id/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+ ✓ test/consent-notifications.test.ts > consent notifications > notifies the third party when the consumer revokes, signed with a key it can verify 65ms
+ ✓ test/consent-notifications.test.ts > consent notifications > retries with exponential backoff, always with the same jti, until the receiver accepts 37ms
+ ✓ test/consent-notifications.test.ts > consent notifications > gives up after the configured attempts, records it, and an administrator can queue it again 51ms
+ ✓ test/consent-notifications.test.ts > consent notifications > counts a receiver that does not answer in time as a failed attempt 1051ms
+ ✓ test/consent-notifications.test.ts > consent notifications > attempts a claimed batch at once, so one slow receiver does not outlast the lease of the rest 1200ms
+ ✓ test/consent-notifications.test.ts > consent notifications > delivers a notification once even when several workers run at the same time 288ms
+ ✓ test/consent-notifications.test.ts > consent notifications > enqueues at most one notification per status change 48ms
+ ✓ test/consent-notifications.test.ts > consent notifications > shapes the notification with the active exchange profile 28ms
+ ✓ test/consent-notifications.test.ts > which terminations are notified > notifies an administrator revocation, an expiry and a suspension 81ms
+ ✓ test/consent-notifications.test.ts > which terminations are notified > notifies the reactivation when the third party is enabled again, and delivers it 72ms
+ ✓ test/consent-notifications.test.ts > which terminations are notified > tells the third party a catalogued reason and keeps the officer's own words internal 63ms
+ ✓ test/consent-notifications.test.ts > which terminations are notified > does not notify the third party of its own termination, nor applications without a notification URI 37ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts https://tpp.example/hooks outside production: true, in production: true 2ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts http://127.0.0.1:9000/hooks outside production: true, in production: false 1ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts http://tpp.example/hooks outside production: false, in production: false 1ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts https://tpp.example/hooks#fragment outside production: false, in production: false 1ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts https://10.1.2.3/hooks outside production: true, in production: false 1ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts https://localhost/hooks outside production: true, in production: false 1ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > accepts https://user:secret@tpp.example/hooks outside production: false, in production: false 1ms
+ ✓ test/consent-notifications.test.ts > notification URI registration > returns the notification URI with the application 7ms
+ ✓ test/consent-lifecycle.test.ts > granting a consent > creates the consent, its evidence and an unambiguous link to the grant in the same decision 135ms
+ ✓ test/consent-lifecycle.test.ts > granting a consent > records a rejection with its evidence and without a grant 50ms
+ ✓ test/consent-lifecycle.test.ts > granting a consent > records one decision per authorization session 56ms
+ ✓ test/consent-lifecycle.test.ts > granting a consent > refuses more than one consent detail in a single request 5ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > allows exactly the transitions of the lifecycle 0ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > revokes an active consent once and refuses to revoke it again 20ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > refuses to revoke a rejected consent 11ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > does not let a consumer revoke someone else's consent 11ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > refuses to activate a consent whose validity has already ended 0ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > computes expiry when queried and records it on the next transition attempt 16ms
+ ✓ test/consent-lifecycle.test.ts > consent lifecycle > rejects tokens that do not match the consent they point to 8ms
+ ✓ test/consent-lifecycle.test.ts > cascades from the third-party lifecycle > suspends active consents, revokes them on demand and reactivates only those still valid 1768ms
+ ✓ test/consent-lifecycle.test.ts > cascades from the third-party lifecycle > revokes active and suspended consents when the third party is revoked 125ms
+ ✓ test/consent-lifecycle.test.ts > cascades from the third-party lifecycle > cuts the tokens of a suspended third party's consents and keeps the refresh token for reactivation 111ms
+ ✓ test/consent-lifecycle.test.ts > maintenance > records due expiries idempotently 67ms
+ ✓ test/product-data.test.ts > product data within the consent > returns every consented product category, only for the consenting customer, and records the access 116ms
+ ✓ test/product-data.test.ts > product data within the consent > leaves out the product categories the consent does not cover 62ms
+ ✓ test/product-data.test.ts > product data within the consent > serves deposit accounts, consumer loans and one loan's conditions from the data source 81ms
+ ✓ test/product-data.test.ts > product data within the consent > serves the customer profile only with the customer_profile category 59ms
+ ✓ test/product-data.test.ts > product data within the consent > does not reveal another customer's loan and records the attempt 67ms
+ ✓ test/product-data.test.ts > product data within the consent > answers 503 when the data source is unavailable and records the failed access 60ms
+ ✓ test/product-data.test.ts > consent ending while the data source answers > serves nothing and records the refusal after the consent is revoked mid-read 63ms
+ ✓ test/product-data.test.ts > consent ending while the data source answers > serves nothing and records the refusal after the consent is suspended mid-read 128ms
+ ✓ test/product-data.test.ts > requests outside the consent > refuses /open-finance/products/deposit-accounts with data_category_not_consented and records it 58ms
+ ✓ test/product-data.test.ts > requests outside the consent > refuses /open-finance/customer with data_category_not_consented and records it 56ms
+ ✓ test/product-data.test.ts > requests outside the consent > refuses /open-finance/products?categories=consumer_loans,deposit_accounts with data_category_not_consented and records it 54ms
+ ✓ test/product-data.test.ts > requests outside the consent > refuses the product overview when the consent covers no product category 50ms
+ ✓ test/product-data.test.ts > requests outside the consent > rejects an unknown product category before touching the data 46ms
+ ✓ test/product-data.test.ts > consent state > refuses a token without a consumer consent 10ms
+ ✓ test/product-data.test.ts > consent state > refuses a request without a token 1ms
+ ✓ test/product-data.test.ts > consent state > stops serving as soon as the consumer's consent is revoked 64ms
+ ✓ test/product-data.test.ts > consent state > refuses a still-valid token whose consent is revoked and records the refusal 58ms
+ ✓ test/product-data.test.ts > consent state > refuses a still-valid token whose consent is suspended and records the refusal 55ms
+ ✓ test/product-data.test.ts > consent state > refuses a still-valid token whose consent is expired and records the refusal 54ms
+ ✓ test/product-data.test.ts > DPoP on the data API > rejects the bearer scheme 1ms
+ ✓ test/product-data.test.ts > DPoP on the data API > rejects a missing proof 1ms
+ ✓ test/product-data.test.ts > DPoP on the data API > rejects a proof signed with another key 2ms
+ ✓ test/product-data.test.ts > DPoP on the data API > rejects a proof for another URL 1ms
+ ✓ test/product-data.test.ts > DPoP on the data API > rejects a replayed proof 13ms
+ ✓ test/product-data.test.ts > DPoP on the data API > records only the authenticated access, and the chain stays intact 5ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > invalidates a token issued before the consumer revokes from the panel 162ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the third party read and terminate its consent through the API 100ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > lets the administrator revoke a consent, with a reason 73ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent when its authorization code is redeemed twice, and the token stops working 121ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > terminates the consent when the third party revokes its refresh token, without notifying it 93ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > terminates the consent when the third party revokes its access token, without notifying it 100ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > revokes the consent and notifies the third party when a rotated refresh token is used again 113ms
+ ✓ test/consent-revocation.test.ts > revocation with immediate effect > refuses new tokens on a grant whose consent is no longer active 62ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects the bearer scheme for a DPoP-bound token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another URL 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another method 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof that is stale 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof for another token 1ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a proof signed with a key the token is not bound to 2ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > rejects a replayed proof 12ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > requires the consents scope 49ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > hides other third parties' consents and records the attempt 33ms
+ ✓ test/consent-revocation.test.ts > third-party consent API authentication > stops serving a third party as soon as it is suspended 27ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > lists and filters consents without personal data beyond the subject id 27ms
+ ✓ test/consent-revocation.test.ts > administrator consent queries > shows a consent with its evidence and history, and its access history 49ms
+ ✓ test/consent-revocation.test.ts > consent screen protection > does not accept a decision without the anti-forgery token of its own session 27ms
+ ✓ test/dependency-outage.test.ts > with the database down > answers the third-party API, the administrators and the registry with 503 database_unavailable and Retry-After, and recovers on its own 148ms
+ ✓ test/dependency-outage.test.ts > with the database down > shows the consumer a page in Spanish with 503 and Retry-After instead of a misleading error 15ms
+ ✓ test/dependency-outage.test.ts > with the database down > answers the token and pushed authorization endpoints with 503 temporarily_unavailable, and the refresh token and the code still work once it is back 171ms
+ ✓ test/dependency-outage.test.ts > with the customer data source down > answers a refresh with 503 temporarily_unavailable naming the source, and the same refresh token works once it is back 112ms
+ ✓ test/dependency-outage.test.ts > with the customer data source down > exchanges an authorization code without the source, so an outage never turns the retry of a spent code into a replay 57ms
+ ✓ test/dependency-outage.test.ts > with the customer data source down > answers product data with 503 data_source_unavailable and Retry-After 65ms
+ ✓ test/dependency-outage.test.ts > telling an unreachable database apart from a failed query > classifies refused, closed and silent connections and a server shutting down as unavailable, and a failed query as not 317ms
+ ✓ test/dependency-outage.test.ts > telling an unreachable database apart from a failed query > classifies a connection cut in the middle of a transaction as unavailable 56ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > lets every record of a large simulated population through unchanged 358ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a missing required field 1ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with an impossible date 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a date that is not ISO 8601 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a document type outside the enum 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a document number in lower case 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a malformed email 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a phone without the international prefix 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a field the contract does not define 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with a number where text is expected 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a customer with another customer's record 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an amount with a decimal comma 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an amount as a number 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with another currency 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an account type outside the enum 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with a status outside the enum 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with the full account number 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an omitted nullable field 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an empty date 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with a rate that is not a percentage 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with a rate with more than two decimals 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an amount with three decimals 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an amount with leading zeros 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with an amount with a plus sign 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a deposit account with another customer's account 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a fractional term 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a negative count of paid installments 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a rate type other than FIXED 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with an impossible next payment date 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with days past due as text 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a product outside the enum 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a missing status 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a missing money object 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a negative outstanding balance 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a rate with a decimal comma 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > refuses a consumer loan with a different loan than the one asked for 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > accepts amounts and rates with up to two decimals, and a negative balance only on a deposit account 0ms
+ ✓ test/data-source-validation.test.ts > validation at the data source boundary > describes a refusal by field and rule only, never with the values it received 0ms
+ ✓ test/data-source-validation.test.ts > an invalid answer through the API > GET /open-finance/products/deposit-accounts answers 502 data_source_invalid_response, delivers nothing and records the refusal 24ms
+ ✓ test/data-source-validation.test.ts > an invalid answer through the API > GET /open-finance/customer answers 502 data_source_invalid_response, delivers nothing and records the refusal 18ms
+ ✓ test/data-source-validation.test.ts > an invalid answer through the API > GET /open-finance/products answers 502 data_source_invalid_response, delivers nothing and records the refusal 16ms
+ ✓ test/data-source-validation.test.ts > an invalid answer through the API > serves the same consent again once the source answers within the contract 9ms
+ ✓ test/data-source-validation.test.ts > an invalid answer through the API > refuses an invalid loan in a portability-style lookup by its own identifier 8ms
+ ✓ test/data-source-validation.test.ts > amounts and rates delivered to the third party > formats every amount and rate with exactly two decimals, as the OpenAPI document promises 13ms
+ ✓ test/data-source-validation.test.ts > amounts and rates delivered to the third party > serves the coarsest formats the boundary admits as the OpenAPI document promises 116ms
+ ✓ test/portability.test.ts > consumer loan portability > delivers the loan's information package with a request identifier and records the request 130ms
+ ✓ test/portability.test.ts > consumer loan portability > records the request as rejected for a paid-off loan 66ms
+ ✓ test/portability.test.ts > consumer loan portability > records the request as rejected for an unknown loan 64ms
+ ✓ test/portability.test.ts > consumer loan portability > stores no request and delivers no package when the consent is revoked while the loan is being read 65ms
+ ✓ test/portability.test.ts > consumer loan portability > requires the portability category in the consent 65ms
+ ✓ test/portability.test.ts > consumer loan portability > requires the portability purpose 58ms
+ ✓ test/portability.test.ts > consumer loan portability > validates the request body 48ms
+ ✓ test/portability.test.ts > consumer loan portability > hides a request from another third party and records the attempt 119ms
+ ✓ test/portability.test.ts > portability on the consent screen > shows the portability category in plain Spanish 19ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > completes the flow end to end and binds the token to the consented details 140ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > requires a PKCE challenge in the pushed request 5ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects the plain PKCE method 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > refuses authorization requests that were not pushed 2ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with an unknown data category 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with portability under another purpose 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with portability without consumer loans 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with an expired validity 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with a validity above the maximum 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with a missing purpose 3ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with an unknown member 4ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects authorization details with a write action 3ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects an unsupported authorization details type 3ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > does not sign in an unknown consumer 13ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > returns access_denied when the consumer does not authorize 39ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects a code exchange with the wrong PKCE verifier 44ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > rejects a code exchange signed with a different DPoP key 46ms
+ ✓ test/oauth-authorization-code.test.ts > authorization code with PAR, PKCE, private_key_jwt, DPoP and RAR > stops a flow in progress when the third party is suspended 97ms
+ ✓ test/access-log-chain.test.ts > chained access log > links every entry to the previous one with contiguous sequence numbers 142ms
+ ✓ test/access-log-chain.test.ts > chained access log > depends on the key, so the chain cannot be recomputed without it 9ms
+ ✓ test/access-log-chain.test.ts > chained access log > serializes concurrent writers 121ms
+ ✓ test/access-log-chain.test.ts > chained access log > rejects entries without a hash 4ms
+ ✓ test/access-log-chain.test.ts > chained access log > detects an entry altered by a superuser that bypasses the append-only trigger 70ms
+ ✓ test/access-log-chain.test.ts > chained access log > detects a deleted entry and a forged replacement when the trigger is disabled 29ms
+ ✓ test/access-log-chain.test.ts > chained access log > reports the integrity of the chain on the administration route 19ms
+ ✓ test/access-log-chain.test.ts > chained access log > pages through the log on the administration route 6ms
+ ✓ test/exchange-profile.test.ts > exchange profile selected by configuration > changes only the representation: data, refusals and the access log stay the same 435ms
+ ✓ test/exchange-profile.test.ts > exchange profile selected by configuration > refuses to start with an unknown profile 6ms
+ ✓ test/third-party-registry.test.ts > third-party registration > creates the third party and its application in pending status 119ms
+ ✓ test/third-party-registry.test.ts > third-party registration > accepts a JWKS URI instead of an inline key set 14ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a duplicate tax id 18ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects no key material 3ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects both jwks and jwks_uri 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a private key 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects an http redirect URI 3ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects authorization_code without redirect URIs 4ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects an unsupported grant type 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects an unknown scope 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a NIT with a wrong check digit 1ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a malformed NIT 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects unknown fields 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects client metadata that the authorization server would not accept 2ms
+ ✓ test/third-party-registry.test.ts > third-party registration > rejects a body that is not JSON 2ms
+ ✓ test/third-party-registry.test.ts > admin authentication > requires a bearer token 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects the header Bearer wrong-token 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects the header Basic YWRtaW46YWRtaW4= 0ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects the header Bearer 1ms
+ ✓ test/third-party-registry.test.ts > admin authentication > rejects a malformed actor header 1ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > moves through enable, suspend, enable and revoke, recording each change 57ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > appends every lifecycle change and application change to the chained access log, with its actor 78ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > lists third parties filtered by status 10ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > requires a reason to suspend or revoke 14ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from pending 8ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from enabled 18ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from revoked 17ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > rejects an invalid transition from revoked 19ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > adds applications to a third party but not once it is revoked 18ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > answers 404 for unknown third parties and actions 8ms
+ ✓ test/third-party-registry.test.ts > third-party lifecycle > generates NITs with valid check digits for the suite 0ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > resolves the host when delivering and refuses a name that now points to a loopback address 65ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > refuses a host that resolves to a private address among public ones 23ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > refuses a host that resolves to an IPv4-mapped loopback address 23ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > refuses a host that resolves to the cloud metadata address 21ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > refuses a host that resolves to an IPv6 unique local address 19ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > refuses literal private addresses and hosts outside the allowed list without resolving them 37ms
+ ✓ test/webhook-ssrf.test.ts > notification delivery against server-side request forgery > in development, connects to the address it checked, and plain http only reaches private targets 39ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 8.8.8.8 as public: true 1ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 93.184.216.34 as public: true 1ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 2606:4700:4700::1111 as public: true 1ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 10.1.2.3 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 172.16.0.1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 172.31.255.255 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 192.168.1.1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 127.0.0.1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 0.0.0.0 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 100.64.0.1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 169.254.169.254 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats 224.0.0.1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats ::1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats :: as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats fe80::1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats fc00::1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats ::ffff:10.0.0.1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats ::ffff:7f00:1 as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats ::ffff:8.8.8.8 as public: true 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > treats not-an-ip as public: false 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > matches allowed hosts exactly or by subdomain wildcard 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://hooks.tpp.test/events (development: null, production: null) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://hooks.other.test/events (development: notification_host_not_allowed, production: notification_host_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://10.0.0.1/events (development: null, production: notification_address_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://[::1]/events (development: null, production: notification_address_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://localhost/events (development: null, production: notification_address_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://webhook-receiver/events (development: null, production: notification_address_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks http://127.0.0.1:9000/events (development: null, production: notification_scheme_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks http://webhook-receiver:9000/events (development: null, production: notification_scheme_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks http://hooks.tpp.test/events (development: notification_scheme_not_allowed, production: notification_scheme_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks ftp://hooks.tpp.test/events (development: notification_scheme_not_allowed, production: notification_scheme_not_allowed) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://user:pass@hooks.tpp.test/events (development: notification_uri_invalid, production: notification_uri_invalid) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > checks https://hooks.tpp.test/events#x (development: notification_uri_invalid, production: notification_uri_invalid) 0ms
+ ✓ test/webhook-ssrf.test.ts > notification target policy > is configured per environment and never allows private targets in production 4ms
+ ✓ test/webhook-ssrf.test.ts > notification URI at registration > answers https://10.0.0.1/hooks with 400 13ms
+ ✓ test/webhook-ssrf.test.ts > notification URI at registration > answers https://hooks.other.example/hooks with 400 3ms
+ ✓ test/webhook-ssrf.test.ts > notification URI at registration > answers http://hooks.tpp.example/hooks with 400 3ms
+ ✓ test/webhook-ssrf.test.ts > notification URI at registration > answers https://hooks.tpp.example/hooks with 201 12ms
+ ✓ test/third-party-self-service.test.ts > application self-management > lets the third party read its own application and status with the applications scope 32ms
+ ✓ test/third-party-self-service.test.ts > application self-management > requires the applications scope, which consumer grants never carry 35ms
+ ✓ test/third-party-self-service.test.ts > application self-management > updates the notification URI, records who changed what, and can stop the notifications 30ms
+ ✓ test/third-party-self-service.test.ts > application self-management > rotates the signing keys: the new key authenticates the client and the old one stops working 45ms
+ ✓ test/third-party-self-service.test.ts > application self-management > refuses an empty change 13ms
+ ✓ test/third-party-self-service.test.ts > application self-management > refuses both jwks and jwks_uri 12ms
+ ✓ test/third-party-self-service.test.ts > application self-management > refuses a private key 12ms
+ ✓ test/third-party-self-service.test.ts > application self-management > refuses a plain http notification URI 13ms
+ ✓ test/third-party-self-service.test.ts > application self-management > refuses a member that cannot change 12ms
+ ✓ test/third-party-self-service.test.ts > application self-management > stops answering once the third party is suspended 33ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > stores the id of the key that sealed each entry 25ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > verifies a chain rotated midway with the key of each entry 204ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > detects an altered entry sealed before the rotation 17ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > detects an altered entry sealed after the rotation 15ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > detects an entry relabelled with another configured key 14ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > reports an entry whose key is no longer configured as such, not as an alteration 21ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > answers the verification route with the key of a failing entry 15ms
+ ✓ test/access-log-key-rotation.test.ts > access log key rotation > labels the entries that existed before key ids with the default id of the active key 0ms
+ ✓ test/health.test.ts > health and generic HTTP behaviour > reports the database and the customer data source 75ms
+ ✓ test/health.test.ts > health and generic HTTP behaviour > propagates a valid request id and sets security headers 6ms
+ ✓ test/health.test.ts > health and generic HTTP behaviour > answers unknown routes with a stable error code 2ms
+ ✓ test/health.test.ts > health and generic HTTP behaviour > reports 503 when the database is unreachable 20ms
+ ✓ test/health.test.ts > health and generic HTTP behaviour > gives up on a database that accepts the connection but never answers 312ms
+ ✓ test/consumer-screens.test.ts > consent screen > shows who asks, for which data, what for and until when, and nothing about the consumer 64ms
+ ✓ test/consumer-screens.test.ts > consent screen > escapes what the third party sends 31ms
+ ✓ test/consumer-screens.test.ts > consent screen > states that the entity's channel authenticates the consumer when the source is not simulated 1ms
+ ✓ test/consumer-screens.test.ts > Mis autorizaciones > asks the consumer to sign in first, with an anti-forgery token on the login form 19ms
+ ✓ test/consumer-screens.test.ts > Mis autorizaciones > lists only the consumer's own authorizations with their status and lets them revoke 127ms
+ ✓ test/consumer-screens.test.ts > Mis autorizaciones > ends the session on logout and refuses a tampered session cookie 7ms
+ ✓ test/consumer-screens.test.ts > Mis autorizaciones > only exposes the anti-forgery token inside the consumer's own pages 15ms
+ ✓ test/consumer-screens.test.ts > errors on the consumer screens > answers an expired panel session, a foreign consent and an unknown authorization session in HTML 18ms
+ ✓ test/consumer-screens.test.ts > consumer login rate limit > limits sign-in attempts per client on the panel and on the consent screen, answering in HTML 17ms
+ ✓ test/config.test.ts > configuration > derives the issuer, the API audience and the defaults from a valid environment 5ms
+ ✓ test/config.test.ts > configuration > lists every missing required variable in a single error 1ms
+ ✓ test/config.test.ts > configuration > rejects a short access log key and a malformed terms version 1ms
+ ✓ test/config.test.ts > configuration > treats empty values as missing 1ms
+ ✓ test/config.test.ts > configuration > rejects API_PORT=abc 1ms
+ ✓ test/config.test.ts > configuration > rejects API_PORT=0 0ms
+ ✓ test/config.test.ts > configuration > rejects API_PORT=70000 0ms
+ ✓ test/config.test.ts > configuration > rejects API_PORT=30.5 1ms
+ ✓ test/config.test.ts > configuration > rejects URLs with the wrong scheme 1ms
+ ✓ test/config.test.ts > configuration > requires https for the public URL in production 1ms
+ ✓ test/config.test.ts > configuration > rejects a signing key set that is not JSON 0ms
+ ✓ test/config.test.ts > configuration > rejects public signing keys, missing kid or alg and mismatched key types 304ms
+ ✓ test/config.test.ts > configuration > rejects short cookie keys and a malformed admin token digest 0ms
+ ✓ test/config.test.ts > configuration > rejects an unknown data source and out-of-range token lifetimes 0ms
+ ✓ test/config.test.ts > configuration > rejects an invalid simulated source reference date 0ms
+ ✓ test/config.test.ts > configuration > bounds the simulated source latency and timeout 0ms
+ ✓ test/config.test.ts > configuration > reads the access log keyring: the active key with its id and the previous ones for verification only 1ms
+ ✓ test/config.test.ts > configuration > rejects malformed, repeated or reused access log keys 2ms
+ ✓ test/config.test.ts > configuration > requires checkpoint keys of their own 1ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > signs the last sequence and hash of an intact chain, verifiable with the published keys 45ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > accepts the chain when it still reaches the checkpoint with the same hash, also after it grew 38ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > detects that the last entries were deleted, which the chain alone cannot see 42ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > detects a tail rewritten with the key after the checkpoint was taken 30ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > answers the failure on the route with a clear reason 2ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > refuses checkpoints that this module did not sign 21ms
+ ✓ test/access-log-checkpoint.test.ts > access log checkpoints > issues no checkpoint for a chain that is not intact 9ms
+ ✓ test/oauth-client-credentials.test.ts > authorization server metadata > publishes a FAPI 2.0 oriented configuration 13ms
+ ✓ test/oauth-client-credentials.test.ts > authorization server metadata > serves only public signing keys 3ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > refuses tokens while the third party is pending 9ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > issues a short-lived, DPoP-bound token once the third party is enabled 52ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > rejects a token request without a DPoP proof 5ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > rejects a client assertion whose audience is not the issuer 3ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > rejects a replayed client assertion 14ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > rejects an assertion signed with a key that is not registered 3ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > does not accept client secrets 2ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > never grants consumer data scopes or unknown scopes without a consumer 9ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > drops issued tokens and refuses new ones when the third party is suspended 22ms
+ ✓ test/oauth-client-credentials.test.ts > client credentials with private_key_jwt and DPoP > issues tokens again after re-enabling and refuses them for good after revocation 24ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > is deterministic for a seed and changes with the seed 26ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > keeps existing customers stable when the population grows 1ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > produces realistic Colombian customers with unique documents 10ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > produces consumer loans whose figures follow French amortization 18ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > produces savings, checking and term deposit accounts 4ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > answers lookups through the data source interface 0ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > returns null and empty lists for unknown customers and foreign loans 0ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > hands out copies so callers cannot alter the source 0ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > answers after the configured latency and fails as unavailable once the latency reaches the timeout 122ms
+ ✓ test/simulated-source.test.ts > simulated customer data source > is selected through CUSTOMER_DATA_SOURCE 12ms
+ ✓ test/rate-limit.test.ts > self-registration rate limit > counts every attempt from a client, valid or not, and answers 429 with Retry-After once the window is spent 87ms
+ ✓ test/rate-limit.test.ts > self-registration rate limit > keeps the counters in PostgreSQL without the client address 1ms
+ ✓ test/rate-limit.test.ts > rate limiter > separates clients and routes, opens a new window when the previous one ends, and shares state across instances 6ms
+ ✓ test/rate-limit.test.ts > rate limiter > purges the counters of finished windows 5ms
+ ✓ test/audit-tables.test.ts > append-only audit tables > accepts new access log entries and rejects updates, deletes and truncation 118ms
+ ✓ test/audit-tables.test.ts > append-only audit tables > keeps the third-party status history immutable 21ms
+ ✓ test/audit-tables.test.ts > append-only audit tables > stores consents with every attribute of the consent model 21ms
+ ✓ test/portal-support.test.ts > cross-origin access for the portal > answers the preflight of the configured portal on the administration, registry and test environment routes 14ms
+ ✓ test/portal-support.test.ts > cross-origin access for the portal > adds the origin to real answers, errors included, and still requires the admin token 94ms
+ ✓ test/portal-support.test.ts > cross-origin access for the portal > ignores other origins and never opens the third-party or consumer routes 10ms
+ ✓ test/portal-support.test.ts > cross-origin access for the portal > accepts only bare origins in its configuration 2ms
+ ✓ test/portal-support.test.ts > test environment catalog > lists the simulated consumers with the document that signs them in and their products 11ms
+ ✓ test/portal-support.test.ts > test environment catalog > does not exist with another customer data source 12ms
+ ✓ test/openapi.test.ts > OpenAPI document > is a valid OpenAPI 3.1 document 57ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents every registered route, and nothing that is not registered 1ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents exactly the authorization server endpoints that discovery publishes 14ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares on each operation the security and scope its middleware enforces 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > reads the enforced scope from the middleware itself 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > declares only scopes that the authorization server can grant 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > lists every error code the module can emit, with its HTTP status 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > documents 503 on every operation that needs the database 0ms
+ ✓ test/openapi.test.ts > OpenAPI document > has no catalog code that the source never uses 13ms
+ ✓ test/openapi.test.ts > OpenAPI document > answers errors only through the shared error handler, whose codes are typed by the catalog 2ms
+ ✓ test/openapi.test.ts > served documentation > serves the document as YAML 4ms
+ ✓ test/openapi.test.ts > served documentation > serves the browsable reference and its script from the module itself, under a nonce-based policy 19ms
+ ✓ test/openapi.test.ts > served documentation > turns off the reference's features that depend on Scalar's hosted services 12ms
+ ✓ test/openapi.test.ts > served documentation > keeps the pinned bundle within a CSP without 'unsafe-eval': its only Function probe is skipped in jitless mode 14ms
+ ✓ test/request-log.test.ts > technical request log > records a keyed digest of the client address, never the address, its port or the forwarding headers 65ms
+
+ Test Files  25 passed (25)
+      Tests  356 passed (356)
+   Start at  22:18:19
+   Duration  26.98s (transform 304ms, setup 0ms, import 5.95s, tests 17.31s, environment 1ms)
+
+
+exit code: 0

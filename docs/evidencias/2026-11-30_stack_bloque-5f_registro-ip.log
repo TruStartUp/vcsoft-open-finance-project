@@ -1,0 +1,12 @@
+$ docker logs open-finance-api 2>&1 | node <scan> (counts only; no log line is printed except the request fields of one line)
+{
+  "lines": 216,
+  "json_lines": 216,
+  "request_lines": 210,
+  "request_lines_with_client_digest": 210,
+  "distinct_client_digests": 3,
+  "request_lines_with_remoteAddress_or_remotePort": 0,
+  "unredacted_x_forwarded_for": 0,
+  "lines_with_an_ipv4_literal_outside_host_origin_referer": 0
+}
+request fields of the first request line: id, method, url, query, params, headers, client | client: iyEocyzedrBHmdCS

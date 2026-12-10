@@ -1,0 +1,25 @@
+# Overrides for the stress runs, applied on top of the stack's docker-compose.yml from the
+# repository root:
+#   docker compose -f docker-compose.yml -f e2e/stress/docker-compose.stress.yml up -d --build
+# The database lives in its own volume, so the stress data never mixes with the demo stack.
+# Public route limits are raised so the setup can sign consumers in many times from one address
+# (scenario E5 runs without this file, with the default limits), and notification retries are
+# shortened so the failure scenarios finish in minutes instead of hours.
+services:
+  postgres:
+    volumes:
+      - open-finance-stress-postgres-data:/var/lib/postgresql/data
+
+  api:
+    environment:
+      RATE_LIMIT_REGISTRATION_MAX: ${STRESS_RATE_LIMIT_REGISTRATION_MAX:-100000}
+      RATE_LIMIT_CONSUMER_LOGIN_MAX: ${STRESS_RATE_LIMIT_CONSUMER_LOGIN_MAX:-100000}
+      NOTIFICATION_RETRY_BASE_SECONDS: "2"
+      NOTIFICATION_RETRY_MAX_SECONDS: "8"
+      NOTIFICATION_TIMEOUT_SECONDS: "3"
+      NOTIFICATION_POLL_INTERVAL_SECONDS: "1"
+      SIMULATED_SOURCE_LATENCY_MS: ${STRESS_SOURCE_LATENCY_MS:-0}
+      SIMULATED_SOURCE_TIMEOUT_MS: ${STRESS_SOURCE_TIMEOUT_MS:-0}
+
+volumes:
+  open-finance-stress-postgres-data:

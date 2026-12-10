@@ -1,0 +1,177 @@
+$ cat <scratch>/contrast-report.mjs
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const repo = process.argv[2];
+const sheets = {
+  portal: { file: "of-portal/src/styles.css", source: readFileSync(join(repo, "of-portal/src/styles.css"), "utf8"), root: ":root {", dark: "@media (prefers-color-scheme: dark)" },
+  consumer: { file: "of-api/src/oauth/html.ts (STYLE)", source: /const STYLE = `([\s\S]*?)`;/.exec(readFileSync(join(repo, "of-api/src/oauth/html.ts"), "utf8"))[1], root: ":root{", dark: "@media (prefers-color-scheme:dark)" },
+};
+
+function block(source, opening) {
+  const start = source.indexOf(opening);
+  let depth = 0;
+  for (let i = source.indexOf("{", start); i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    if (source[i] === "}" && --depth === 0) return source.slice(start, i + 1);
+  }
+}
+const variables = (s) => Object.fromEntries([...s.matchAll(/--([\w-]+):\s*(#[0-9a-f]{3,6})\b/gi)].map((m) => [m[1], m[2]]));
+const lum = (hex) => {
+  const d = hex.length === 4 ? [...hex.slice(1)].map((c) => c + c).join("") : hex.slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(d.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+const PAIRS = {
+  portal: [
+    ["text", "ink", "bg", "body text"], ["text", "ink", "surface", "input text"], ["text", "ink", "soft", "table headers, admin bar, inline code"],
+    ["text", "ink", "code-bg", "code blocks"], ["text", "ink", "notice-bg", "information notice"],
+    ["text", "muted", "bg", "hints, captions, footer"], ["text", "muted", "surface", "muted text on inputs"], ["text", "muted", "soft", "muted text on soft panels"], ["text", "muted", "notice-bg", "muted text in notices"],
+    ["text", "accent", "bg", "links"], ["text", "accent", "surface", "secondary button text"], ["text", "accent", "soft", "links on soft panels"], ["text", "accent", "notice-bg", "links in notices"],
+    ["text", "accent-dark", "bg", "link hover"], ["text", "accent-dark", "soft", "secondary button hover"],
+    ["text", "on-accent", "accent", "primary button, skip link"], ["text", "on-accent", "accent-dark", "primary button hover"], ["text", "on-accent", "danger", "danger button hover"],
+    ["text", "danger", "bg", "field errors, revoked badges"], ["text", "danger", "surface", "danger button text"],
+    ["text", "ok", "bg", "enabled/active badges"], ["text", "warn", "bg", "pending/suspended badges"],
+    ["text", "notice-error-ink", "notice-error-bg", "error notice"], ["text", "notice-success-ink", "notice-success-bg", "success notice"],
+    ["border", "muted", "surface", "input border"], ["border", "muted", "bg", "input border against page"], ["border", "accent", "bg", "button border"],
+    ["border", "danger", "bg", "invalid field and danger button border"], ["border", "danger", "surface", "danger button border on its fill"],
+    ["focus", "focus", "bg", "focus ring (informative)"], ["focus", "focus", "soft", "focus ring on soft panels (informative)"],
+  ],
+  consumer: [
+    ["text", "ink", "bg", "body text"], ["text", "ink", "surface", "input text"], ["text", "ink", "notice-bg", "information notice"],
+    ["text", "muted", "bg", "muted text"], ["text", "muted", "surface", "muted text on inputs"],
+    ["text", "accent", "bg", "links"], ["text", "accent", "surface", "secondary button text"], ["text", "on-accent", "accent", "primary button"],
+    ["text", "danger", "bg", "danger text"], ["text", "danger", "surface", "danger button text"], ["text", "danger", "error-bg", "error notice"], ["text", "ok", "success-bg", "success notice"],
+    ["border", "muted", "surface", "input border"], ["border", "muted", "bg", "input border against page"], ["border", "accent", "bg", "button border"], ["border", "danger", "surface", "danger button border"],
+    ["focus", "focus", "bg", "focus ring (informative)"],
+  ],
+};
+const MIN = { text: 4.5, border: 3, focus: 3 };
+let failures = 0;
+for (const [name, sheet] of Object.entries(sheets)) {
+  const light = variables(block(sheet.source, sheet.root));
+  const dark = { ...light, ...variables(block(block(sheet.source, sheet.dark).slice(sheet.dark.length), sheet.root)) };
+  for (const [scheme, palette] of [["light", light], ["dark", dark]]) {
+    console.log(`\n== ${name}: ${sheet.file}, ${scheme} scheme`);
+    for (const [kind, fg, bg, use] of PAIRS[name]) {
+      const value = ratio(palette[fg], palette[bg]);
+      const pass = value >= MIN[kind];
+      if (!pass && kind !== "focus") failures++;
+      console.log(`${pass ? "PASS" : kind === "focus" ? "INFO" : "FAIL"}  ${kind.padEnd(6)} ${`--${fg} ${palette[fg]}`.padEnd(30)} on ${`--${bg} ${palette[bg]}`.padEnd(30)} ${value.toFixed(2).padStart(5)}:1 (min ${MIN[kind]}:1)  ${use}`);
+    }
+  }
+}
+console.log(`\ntext and control border pairs below the WCAG AA minimum: ${failures}`);
+process.exitCode = failures ? 1 : 0;
+
+$ node <scratch>/contrast-report.mjs <repo>
+
+== portal: of-portal/src/styles.css, light scheme
+PASS  text   --ink #1a1a1a                  on --bg #fff                      17.40:1 (min 4.5:1)  body text
+PASS  text   --ink #1a1a1a                  on --surface #fff                 17.40:1 (min 4.5:1)  input text
+PASS  text   --ink #1a1a1a                  on --soft #f4f6f9                 16.08:1 (min 4.5:1)  table headers, admin bar, inline code
+PASS  text   --ink #1a1a1a                  on --code-bg #fbfbfc              16.83:1 (min 4.5:1)  code blocks
+PASS  text   --ink #1a1a1a                  on --notice-bg #f2f6fb            16.04:1 (min 4.5:1)  information notice
+PASS  text   --muted #4a4a4a                on --bg #fff                       8.86:1 (min 4.5:1)  hints, captions, footer
+PASS  text   --muted #4a4a4a                on --surface #fff                  8.86:1 (min 4.5:1)  muted text on inputs
+PASS  text   --muted #4a4a4a                on --soft #f4f6f9                  8.19:1 (min 4.5:1)  muted text on soft panels
+PASS  text   --muted #4a4a4a                on --notice-bg #f2f6fb             8.17:1 (min 4.5:1)  muted text in notices
+PASS  text   --accent #0b4f9c               on --bg #fff                       8.04:1 (min 4.5:1)  links
+PASS  text   --accent #0b4f9c               on --surface #fff                  8.04:1 (min 4.5:1)  secondary button text
+PASS  text   --accent #0b4f9c               on --soft #f4f6f9                  7.42:1 (min 4.5:1)  links on soft panels
+PASS  text   --accent #0b4f9c               on --notice-bg #f2f6fb             7.41:1 (min 4.5:1)  links in notices
+PASS  text   --accent-dark #083b75          on --bg #fff                      11.09:1 (min 4.5:1)  link hover
+PASS  text   --accent-dark #083b75          on --soft #f4f6f9                 10.25:1 (min 4.5:1)  secondary button hover
+PASS  text   --on-accent #fff               on --accent #0b4f9c                8.04:1 (min 4.5:1)  primary button, skip link
+PASS  text   --on-accent #fff               on --accent-dark #083b75          11.09:1 (min 4.5:1)  primary button hover
+PASS  text   --on-accent #fff               on --danger #a4001d                8.09:1 (min 4.5:1)  danger button hover
+PASS  text   --danger #a4001d               on --bg #fff                       8.09:1 (min 4.5:1)  field errors, revoked badges
+PASS  text   --danger #a4001d               on --surface #fff                  8.09:1 (min 4.5:1)  danger button text
+PASS  text   --ok #1d6b2c                   on --bg #fff                       6.58:1 (min 4.5:1)  enabled/active badges
+PASS  text   --warn #7a4b00                 on --bg #fff                       7.41:1 (min 4.5:1)  pending/suspended badges
+PASS  text   --notice-error-ink #6e0014     on --notice-error-bg #fbf0f2      11.27:1 (min 4.5:1)  error notice
+PASS  text   --notice-success-ink #124a1d   on --notice-success-bg #eef7f0     9.49:1 (min 4.5:1)  success notice
+PASS  border --muted #4a4a4a                on --surface #fff                  8.86:1 (min 3:1)  input border
+PASS  border --muted #4a4a4a                on --bg #fff                       8.86:1 (min 3:1)  input border against page
+PASS  border --accent #0b4f9c               on --bg #fff                       8.04:1 (min 3:1)  button border
+PASS  border --danger #a4001d               on --bg #fff                       8.09:1 (min 3:1)  invalid field and danger button border
+PASS  border --danger #a4001d               on --surface #fff                  8.09:1 (min 3:1)  danger button border on its fill
+INFO  focus  --focus #f2a900                on --bg #fff                       2.01:1 (min 3:1)  focus ring (informative)
+INFO  focus  --focus #f2a900                on --soft #f4f6f9                  1.86:1 (min 3:1)  focus ring on soft panels (informative)
+
+== portal: of-portal/src/styles.css, dark scheme
+PASS  text   --ink #e4e7eb                  on --bg #14171c                   14.48:1 (min 4.5:1)  body text
+PASS  text   --ink #e4e7eb                  on --surface #1b1f26              13.32:1 (min 4.5:1)  input text
+PASS  text   --ink #e4e7eb                  on --soft #20252d                 12.41:1 (min 4.5:1)  table headers, admin bar, inline code
+PASS  text   --ink #e4e7eb                  on --code-bg #181c22              13.79:1 (min 4.5:1)  code blocks
+PASS  text   --ink #e4e7eb                  on --notice-bg #172233            12.89:1 (min 4.5:1)  information notice
+PASS  text   --muted #a7afb9                on --bg #14171c                    8.11:1 (min 4.5:1)  hints, captions, footer
+PASS  text   --muted #a7afb9                on --surface #1b1f26               7.46:1 (min 4.5:1)  muted text on inputs
+PASS  text   --muted #a7afb9                on --soft #20252d                  6.95:1 (min 4.5:1)  muted text on soft panels
+PASS  text   --muted #a7afb9                on --notice-bg #172233             7.22:1 (min 4.5:1)  muted text in notices
+PASS  text   --accent #8ab4f8               on --bg #14171c                    8.52:1 (min 4.5:1)  links
+PASS  text   --accent #8ab4f8               on --surface #1b1f26               7.84:1 (min 4.5:1)  secondary button text
+PASS  text   --accent #8ab4f8               on --soft #20252d                  7.31:1 (min 4.5:1)  links on soft panels
+PASS  text   --accent #8ab4f8               on --notice-bg #172233             7.59:1 (min 4.5:1)  links in notices
+PASS  text   --accent-dark #b3cdfb          on --bg #14171c                   11.16:1 (min 4.5:1)  link hover
+PASS  text   --accent-dark #b3cdfb          on --soft #20252d                  9.56:1 (min 4.5:1)  secondary button hover
+PASS  text   --on-accent #10141a            on --accent #8ab4f8                8.76:1 (min 4.5:1)  primary button, skip link
+PASS  text   --on-accent #10141a            on --accent-dark #b3cdfb          11.47:1 (min 4.5:1)  primary button hover
+PASS  text   --on-accent #10141a            on --danger #f28b82                7.73:1 (min 4.5:1)  danger button hover
+PASS  text   --danger #f28b82               on --bg #14171c                    7.52:1 (min 4.5:1)  field errors, revoked badges
+PASS  text   --danger #f28b82               on --surface #1b1f26               6.92:1 (min 4.5:1)  danger button text
+PASS  text   --ok #81c995                   on --bg #14171c                    9.17:1 (min 4.5:1)  enabled/active badges
+PASS  text   --warn #f0c36b                 on --bg #14171c                   10.88:1 (min 4.5:1)  pending/suspended badges
+PASS  text   --notice-error-ink #f6b8b1     on --notice-error-bg #2b1b1f       9.70:1 (min 4.5:1)  error notice
+PASS  text   --notice-success-ink #a9dcb6   on --notice-success-bg #17271d    10.12:1 (min 4.5:1)  success notice
+PASS  border --muted #a7afb9                on --surface #1b1f26               7.46:1 (min 3:1)  input border
+PASS  border --muted #a7afb9                on --bg #14171c                    8.11:1 (min 3:1)  input border against page
+PASS  border --accent #8ab4f8               on --bg #14171c                    8.52:1 (min 3:1)  button border
+PASS  border --danger #f28b82               on --bg #14171c                    7.52:1 (min 3:1)  invalid field and danger button border
+PASS  border --danger #f28b82               on --surface #1b1f26               6.92:1 (min 3:1)  danger button border on its fill
+PASS  focus  --focus #f2a900                on --bg #14171c                    8.94:1 (min 3:1)  focus ring (informative)
+PASS  focus  --focus #f2a900                on --soft #20252d                  7.66:1 (min 3:1)  focus ring on soft panels (informative)
+
+== consumer: of-api/src/oauth/html.ts (STYLE), light scheme
+PASS  text   --ink #1a1a1a                  on --bg #fff                      17.40:1 (min 4.5:1)  body text
+PASS  text   --ink #1a1a1a                  on --surface #fff                 17.40:1 (min 4.5:1)  input text
+PASS  text   --ink #1a1a1a                  on --notice-bg #f2f6fb            16.04:1 (min 4.5:1)  information notice
+PASS  text   --muted #4a4a4a                on --bg #fff                       8.86:1 (min 4.5:1)  muted text
+PASS  text   --muted #4a4a4a                on --surface #fff                  8.86:1 (min 4.5:1)  muted text on inputs
+PASS  text   --accent #0b4f9c               on --bg #fff                       8.04:1 (min 4.5:1)  links
+PASS  text   --accent #0b4f9c               on --surface #fff                  8.04:1 (min 4.5:1)  secondary button text
+PASS  text   --on-accent #fff               on --accent #0b4f9c                8.04:1 (min 4.5:1)  primary button
+PASS  text   --danger #a4001d               on --bg #fff                       8.09:1 (min 4.5:1)  danger text
+PASS  text   --danger #a4001d               on --surface #fff                  8.09:1 (min 4.5:1)  danger button text
+PASS  text   --danger #a4001d               on --error-bg #fbf0f2              7.26:1 (min 4.5:1)  error notice
+PASS  text   --ok #1d6b2c                   on --success-bg #eef7f0            6.01:1 (min 4.5:1)  success notice
+PASS  border --muted #4a4a4a                on --surface #fff                  8.86:1 (min 3:1)  input border
+PASS  border --muted #4a4a4a                on --bg #fff                       8.86:1 (min 3:1)  input border against page
+PASS  border --accent #0b4f9c               on --bg #fff                       8.04:1 (min 3:1)  button border
+PASS  border --danger #a4001d               on --surface #fff                  8.09:1 (min 3:1)  danger button border
+INFO  focus  --focus #f2a900                on --bg #fff                       2.01:1 (min 3:1)  focus ring (informative)
+
+== consumer: of-api/src/oauth/html.ts (STYLE), dark scheme
+PASS  text   --ink #e4e7eb                  on --bg #14171c                   14.48:1 (min 4.5:1)  body text
+PASS  text   --ink #e4e7eb                  on --surface #1b1f26              13.32:1 (min 4.5:1)  input text
+PASS  text   --ink #e4e7eb                  on --notice-bg #172233            12.89:1 (min 4.5:1)  information notice
+PASS  text   --muted #a7afb9                on --bg #14171c                    8.11:1 (min 4.5:1)  muted text
+PASS  text   --muted #a7afb9                on --surface #1b1f26               7.46:1 (min 4.5:1)  muted text on inputs
+PASS  text   --accent #8ab4f8               on --bg #14171c                    8.52:1 (min 4.5:1)  links
+PASS  text   --accent #8ab4f8               on --surface #1b1f26               7.84:1 (min 4.5:1)  secondary button text
+PASS  text   --on-accent #10141a            on --accent #8ab4f8                8.76:1 (min 4.5:1)  primary button
+PASS  text   --danger #f28b82               on --bg #14171c                    7.52:1 (min 4.5:1)  danger text
+PASS  text   --danger #f28b82               on --surface #1b1f26               6.92:1 (min 4.5:1)  danger button text
+PASS  text   --danger #f28b82               on --error-bg #2b1b1f              6.87:1 (min 4.5:1)  error notice
+PASS  text   --ok #81c995                   on --success-bg #17271d            7.98:1 (min 4.5:1)  success notice
+PASS  border --muted #a7afb9                on --surface #1b1f26               7.46:1 (min 3:1)  input border
+PASS  border --muted #a7afb9                on --bg #14171c                    8.11:1 (min 3:1)  input border against page
+PASS  border --accent #8ab4f8               on --bg #14171c                    8.52:1 (min 3:1)  button border
+PASS  border --danger #f28b82               on --surface #1b1f26               6.92:1 (min 3:1)  danger button border
+PASS  focus  --focus #f2a900                on --bg #14171c                    8.94:1 (min 3:1)  focus ring (informative)
+
+text and control border pairs below the WCAG AA minimum: 0
+
+exit code: 0

@@ -1,0 +1,81 @@
+$ git rev-parse --short HEAD; git status --short
+cbd2a0b
+ M ../e2e/README.md
+ M ../e2e/src/browser-check.ts
+ M ../of-api/src/oauth/html.ts
+ M ../of-api/test/openapi.test.ts
+ M src/styles.css
+?? ../docs/evidencias/2026-12-10_of-portal_modo-oscuro.log
+?? ../docs/evidencias/capturas.zip
+?? ../docs/evidencias/capturas/Archive.zip
+?? ../of-api/test/consumer-styles.test.ts
+?? test/styles.test.ts
+
+$ npm run typecheck && npm test && npm run build
+
+> of-portal@0.1.0 typecheck
+> tsc --noEmit
+
+
+> of-portal@0.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 <repo>/of-portal
+
+ ✓ test/styles.test.ts > stylesheet colour schemes > follows the system preference with a dark block that redefines every colour 2ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > uses only the variables for colours outside their definitions 0ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the light scheme 0ms
+ ✓ test/styles.test.ts > stylesheet colour schemes > meets WCAG AA contrast in the dark scheme 0ms
+ ✓ test/nit.test.ts > NIT check digit > matches the API algorithm 1ms
+ ✓ test/nit.test.ts > JWKS parsing > accepts public signing keys and refuses private material 1ms
+ ✓ test/config.test.ts > portal configuration > accepts only absolute http(s) API URLs and drops trailing slashes 1ms
+ ✓ test/config.test.ts > portal configuration > prefers the runtime config.json and falls back to the build-time URL 4ms
+ ✓ test/public-pages.test.tsx > public pages > lists the sandbox test consumers from the simulated source 116ms
+ ✓ test/public-pages.test.tsx > public pages > explains when the deployment has no simulated source 10ms
+ ✓ test/public-pages.test.tsx > public pages > links the browsable specification and the consumer panel of the API without duplicating them 39ms
+ ✓ test/public-pages.test.tsx > public pages > renders the integration guide with examples that point to the configured API 27ms
+ ✓ test/public-pages.test.tsx > public pages > shows a not found page for unknown paths 5ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > lists the pending third parties by default 244ms
+ ✓ test/admin-traceability.test.tsx > access log > pages through the entries and shows when the chain is intact 248ms
+ ✓ test/admin-traceability.test.tsx > access log > says where a broken chain breaks 98ms
+ ✓ test/registration.test.tsx > enablement request form > validates every field before sending anything 313ms
+ ✓ test/registration.test.tsx > enablement request form > rejects malformed JWKS JSON and requires the JWKS URI when that option is chosen 74ms
+ ✓ test/admin-session.test.tsx > admin session > keeps the token only in memory: no storage, no cookie, no URL, and a remount asks again 246ms
+ ✓ test/admin-session.test.tsx > admin session > rejects an invalid token without entering 72ms
+ ✓ test/admin-traceability.test.tsx > access log > tells an entry sealed with a key that is no longer configured apart from an alteration 92ms
+ ✓ test/admin-session.test.tsx > admin session > forgets the token when the officer signs out 134ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > enables a pending third party with the admin token and the officer 227ms
+ ✓ test/admin-traceability.test.tsx > access log > sends the filters to the API 136ms
+ ✓ test/admin-session.test.tsx > admin session > goes back to the sign-in form when the API answers 401 127ms
+ ✓ test/admin-session.test.tsx > admin session > validates the officer name before calling the API 118ms
+ ✓ test/admin-traceability.test.tsx > notifications > queues a failed notification again through the retry route 100ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > requires a reason to suspend and to revoke, then sends it 325ms
+ ✓ test/registration.test.tsx > enablement request form > sends the registration and shows the pending third party and its client_id 431ms
+ ✓ test/admin-third-parties.test.tsx > third-party lifecycle > shows the API refusal of a lifecycle change 142ms
+ ✓ test/admin-traceability.test.tsx > consents > shows the evidence and history, and revokes with a mandatory reason 237ms
+ ✓ test/admin-traceability.test.tsx > portability requests > lists the requests with the third party name 74ms
+ ✓ test/registration.test.tsx > enablement request form > shows the API validation details next to the field names 388ms
+ ✓ test/registration.test.tsx > enablement request form > explains an already registered tax id and the rate limit 469ms
+
+ Test Files  8 passed (8)
+      Tests  34 passed (34)
+   Start at  10:08:23
+   Duration  3.10s (transform 745ms, setup 1.33s, import 1.07s, tests 4.51s, environment 7.03s)
+
+
+> of-portal@0.1.0 build
+> tsc --noEmit && vite build
+
+vite v8.3.5 building client environment for production...
+transforming...
+✓ 50 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.65 kB │ gzip:  0.39 kB
+dist/assets/index-BTY23A-i.css    8.09 kB │ gzip:  2.52 kB
+dist/assets/index-CZVy9rES.js   300.13 kB │ gzip: 90.06 kB
+
+✓ built in 98ms
+
+exit code: 0

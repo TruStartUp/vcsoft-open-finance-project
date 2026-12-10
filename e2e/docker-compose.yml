@@ -1,0 +1,31 @@
+# Webhook receiver of the end-to-end walkthrough, attached to the stack's network so the API can
+# deliver consent notifications to it by service name. Settings come from ./.env.
+name: open-finance-e2e
+
+services:
+  webhook-receiver:
+    image: node:22-alpine
+    container_name: open-finance-e2e-receiver
+    command: ["node", "/receiver/server.mjs"]
+    user: node
+    read_only: true
+    environment:
+      RECEIVER_PORT: ${E2E_RECEIVER_PORT:?set E2E_RECEIVER_PORT in .env}
+      NOTIFICATION_JWKS_URL: ${E2E_API_INTERNAL_URL:?set E2E_API_INTERNAL_URL in .env}/open-finance/notifications/jwks
+      EXPECTED_ISSUER: ${E2E_API_URL:?set E2E_API_URL in .env}
+    volumes:
+      - ./receiver:/receiver:ro
+    ports:
+      - "127.0.0.1:${E2E_RECEIVER_PORT}:${E2E_RECEIVER_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$$RECEIVER_PORT/health > /dev/null || exit 1"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    networks:
+      - stack
+
+networks:
+  stack:
+    name: ${E2E_STACK_NETWORK:?set E2E_STACK_NETWORK in .env}
+    external: true

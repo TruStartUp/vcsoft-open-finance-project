@@ -1,0 +1,56 @@
+$ npm run -s stress -- e2
+
+== Stress run 2026-12-01T01:48:11.165Z: e2 ==
+  CPU: Apple M2 Max, 12 cores; memory 32 GiB; macOS 27.2.1
+  Docker 29.8.0 (Docker Desktop), VM with 12 CPUs and 7.7 GiB
+  Node v22.13.1 (load generator, same machine as the stack)
+  Local run against the Docker stack on the same machine: not a production capacity measurement.
+
+== E2. Token issuance: client_credentials and refresh with private_key_jwt and DPoP, and the full consent flow ==
+  criteria (fixed before the run): 0 errors; token endpoint p95 <= 300 ms at concurrency 10; full consent flow (PAR, authorization, sign-in, approval, code exchange) p95 <= 2000 ms at concurrency 5; chain intact
+
+== E2 cryptographic cost ==
+  . third party side (load generator): PS256 client assertion 0.55 ms, ES256 DPoP proof 0.028 ms per request
+  . module side (inside the API container): PS256 verify (client assertion): 20.5 us/op
+  . module side (inside the API container): ES256 verify (DPoP proof): 56.6 us/op
+  . module side (inside the API container): PS256 sign (ID token, checkpoint): 546.9 us/op
+  . module side (inside the API container): ES256 sign (notification, checkpoint): 23.8 us/op
+  . module side (inside the API container): HMAC-SHA256 (chain entry): 2.8 us/op
+  . module side (inside the API container): SHA-256 (DPoP ath, replay key): 2.0 us/op
+  . baseline GET /health (one database round trip), concurrency 10: 21512 req, 4300.9 req/s, p50 2.2 ms, p95 3.5 ms, p99 4.7 ms, max 28.6 ms, errors 0, statuses {"200":21512}
+
+== E2 client_credentials (scope consents) ==
+  . concurrency 1: tokens: 2316 req, 154.4 req/s, p50 4.6 ms, p95 5.7 ms, p99 7.5 ms, max 19.2 ms, errors 0, statuses {"200":2316}
+  . concurrency 10: tokens: 6604 req, 440.0 req/s, p50 21.4 ms, p95 25.5 ms, p99 31.0 ms, max 52.8 ms, errors 0, statuses {"200":6604}
+  . concurrency 50: tokens: 6419 req, 426.2 req/s, p50 114.7 ms, p95 127.9 ms, p99 144.5 ms, max 186.2 ms, errors 0, statuses {"200":6419}
+
+== E2 refresh_token ==
+  . concurrency 1: tokens: 1991 req, 132.7 req/s, p50 5.6 ms, p95 7.0 ms, p99 8.9 ms, max 21.3 ms, errors 0, statuses {"200":1991}
+  . concurrency 10: tokens: 4825 req, 321.4 req/s, p50 28.2 ms, p95 38.2 ms, p99 58.0 ms, max 84.0 ms, errors 0, statuses {"200":4825}
+  . concurrency 50: tokens: 4769 req, 316.3 req/s, p50 154.2 ms, p95 180.7 ms, p99 196.0 ms, max 246.5 ms, errors 0, statuses {"200":4769}
+
+== E2 full consent flow (PAR, authorization request, sign-in, consent screen, approval, code exchange) ==
+  . concurrency 1: 20 flows in 0.9 s (22.50 consents/s), failures 0
+    total p50 42.5 ms, p95 56.3 ms; p95 per step: PAR 12.5, authorization 5.2, sign-in 11.1, approval 14.8, code exchange 11.5 ms
+  . concurrency 5: 50 flows in 0.9 s (58.10 consents/s), failures 0
+    total p50 83.1 ms, p95 101.9 ms; p95 per step: PAR 16.9, authorization 10.2, sign-in 21.5, approval 39.4, code exchange 30.4 ms
+  . concurrency 20: 100 flows in 1.7 s (60.55 consents/s), failures 0
+    total p50 325.3 ms, p95 370.4 ms; p95 per step: PAR 67.1, authorization 38.2, sign-in 74.7, approval 148.9, code exchange 103.9 ms
+
+== E2 checks ==
+  PASS client_credentials:1: no errors -> 0
+  PASS client_credentials:10: no errors -> 0
+  PASS client_credentials:50: no errors -> 0
+  PASS refresh_token:1: no errors -> 0
+  PASS refresh_token:10: no errors -> 0
+  PASS refresh_token:50: no errors -> 0
+  PASS client_credentials at concurrency 10: p95 <= 300 ms -> 25.5 ms
+  PASS refresh_token at concurrency 10: p95 <= 300 ms -> 38.2 ms
+  PASS full flow at concurrency 1: no failures -> 0
+  PASS full flow at concurrency 5: no failures -> 0
+  PASS full flow at concurrency 20: no failures -> 0
+  PASS full flow at concurrency 5: p95 <= 2000 ms -> 101.9 ms
+  PASS chain intact -> {"checked":211121}
+
+== Result: all checks passed ==
+exit code: 0

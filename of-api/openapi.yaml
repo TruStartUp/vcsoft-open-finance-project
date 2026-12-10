@@ -1,0 +1,2169 @@
+openapi: 3.1.0
+info:
+  title: Open finance API
+  version: 0.4.0
+  summary: Consent-based access to customer data for authorized third parties.
+  description: |
+    The open finance module lets the entity share its customers' data with authorized third
+    parties, always under the customer's prior, express and informed consent.
+
+    **Groups.** Consents, product data, portability, third parties (registry and administration)
+    and traceability (access log, notifications and portability requests).
+
+    **Third-party authentication.** OAuth 2.0 towards the FAPI 2.0 security profile: pushed
+    authorization requests, PKCE `S256`, `private_key_jwt` client authentication and
+    sender-constrained access tokens with DPoP. Every `/open-finance` call carries
+    `Authorization: DPoP <token>` and a fresh `DPoP` proof bound to the method, the URL and the
+    token (`ath`). The token must be active, issued for this API and carry the operation's scope,
+    and its third party must be enabled. The OAuth endpoints are listed below under
+    *Authorization server*; their metadata is at `/oauth/.well-known/openid-configuration`.
+
+    **Consent.** A consent is requested as a Rich Authorization Request of type
+    `customer_data_access` and is bound to the access token. Every data operation checks that the
+    consent is active, that it covers the categories the operation returns and, where it applies,
+    the purpose; it returns only consented data, and every access or refusal is appended to the
+    hash-chained access log.
+
+    **Exchange profile.** Third-party responses are produced by the active exchange profile,
+    named in the `Exchange-Profile` response header. This document describes `base-0.1`, the
+    module's own provisional profile. The official exchange standards of the financial
+    supervisor are still drafts; when they are published, their format is delivered as a new
+    profile in the adaptation layer, without changing the consent rules or the services.
+
+    **Errors.** Every error shares one shape: `{"error": "<code>", "error_description": "...",
+    "details": {...}}`, where `error` is one of the codes in the `ErrorCode` schema. The
+    authorization server (`/oauth/*`) answers with the standard OAuth 2.0 error codes instead,
+    and the consumer screens answer with an HTML page in Spanish that names the code.
+
+    **Unavailable dependencies.** When the module's database cannot be reached, every operation
+    that needs it answers `503 database_unavailable`; when the customer data source cannot answer,
+    the operations that read it answer `503 data_source_unavailable`. Both carry `Retry-After`.
+    The authorization server answers the same situations with `503 temporarily_unavailable` and
+    an `error_description` that names the dependency, and with no internal detail. A refresh token
+    or an authorization code refused this way stays valid, so the same request can be retried.
+
+    **Public routes.** Self-registration and the consumer sign-in are rate limited per client
+    (`429 rate_limited` with `Retry-After`). `/registry`, `/admin` and `/sandbox` answer
+    cross-origin requests only from the configured portal origins.
+servers:
+  - url: /
+tags:
+  - name: Consents
+    description: The third party reads or terminates its consents.
+  - name: Product data
+    description: Consented customer data. Requires the `customer_data` scope.
+  - name: Portability
+    description: |
+      Consumer loan portability: the destination entity asks for the information it needs to
+      assess moving a consumer loan. The module plays the entity that delivers the information.
+      The request and its package are modeled minimally on the current regulatory framework;
+      the final format arrives as an exchange profile when the standard is published.
+  - name: Notifications
+    description: Signed notifications sent to the third party when a consent stops being active.
+  - name: Registry
+    description: Third-party self-registration, and self-management of the application with the `applications` scope.
+  - name: Administration
+    description: Third-party lifecycle, consents and traceability for the entity's officers.
+  - name: Authorization server
+    description: OAuth 2.0 endpoints. Their parameters follow RFC 6749, RFC 9126 (PAR), RFC 7636 (PKCE), RFC 9449 (DPoP), RFC 9396 (RAR), RFC 7662 and RFC 7009.
+  - name: Consumer screens
+    description: Server-rendered HTML in Spanish for the consumer. Forms are protected by anti-forgery tokens.
+  - name: Test environment
+    description: Catalog of the simulated customer data source, only available when it is the configured source.
+  - name: Service
+    description: Health and documentation.
+
+paths:
+  /health:
+    get:
+      tags: [Service]
+      operationId: getHealth
+      summary: Database and data source checks
+      responses:
+        "200":
+          description: Every check passes.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+        "503":
+          description: A check fails.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+
+  /api/openapi.yaml:
+    get:
+      tags: [Service]
+      operationId: getOpenApiDocument
+      summary: This OpenAPI document
+      responses:
+        "200":
+          description: The OpenAPI 3.1 document in YAML.
+          content:
+            application/yaml:
+              schema: { type: string }
+
+  /api/docs:
+    get:
+      tags: [Service]
+      operationId: getApiReference
+      summary: Browsable API reference
+      responses:
+        "200":
+          description: HTML page that renders this document.
+          content:
+            text/html:
+              schema: { type: string }
+
+  /api/docs/scalar.js:
+    get:
+      tags: [Service]
+      operationId: getApiReferenceScript
+      summary: Script of the browsable API reference
+      description: Self-hosted copy of the pinned Scalar API Reference bundle; the reference loads nothing from third-party origins.
+      responses:
+        "200":
+          description: JavaScript bundle.
+          content:
+            text/javascript:
+              schema: { type: string }
+
+  /api/docs/setup.js:
+    get:
+      tags: [Service]
+      operationId: getApiReferenceSetupScript
+      summary: Setup script of the browsable API reference
+      description: Runs before the reference bundle and turns off its schema library's code generation, so the page needs no 'unsafe-eval' in its Content-Security-Policy.
+      responses:
+        "200":
+          description: JavaScript.
+          content:
+            text/javascript:
+              schema: { type: string }
+
+  /sandbox/consumers:
+    get:
+      tags: [Test environment]
+      operationId: listTestConsumers
+      summary: Simulated consumers to sign in with
+      description: The fictitious customers of the simulated data source, with the document that identifies them on the consumer screens and how many products they hold.
+      responses:
+        "200":
+          description: Test consumers.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestConsumers" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /registry/third-parties:
+    post:
+      tags: [Registry]
+      operationId: registerThirdParty
+      summary: Register a third party and its first application
+      description: The third party starts `pending` and cannot obtain tokens until an administrator enables it. The registration is appended to the access log as `third_party.registered`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegistrationInput" }
+      responses:
+        "201":
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThirdPartyDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/application:
+    get:
+      tags: [Registry]
+      operationId: getOwnApplication
+      summary: The calling application and its third party's status
+      security:
+        - thirdPartyOAuth: [applications]
+          dpopProof: []
+      responses:
+        "200":
+          description: The application.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnApplication" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    patch:
+      tags: [Registry]
+      operationId: updateOwnApplication
+      summary: Update the notification URI or rotate the keys of the calling application
+      description: |
+        Needs a `client_credentials` token with the `applications` scope. To rotate keys without
+        downtime, publish the new key next to the current one, move the client assertions to the
+        new key, then publish the new key alone. The change takes effect on the next request and
+        is appended to the access log as `application.updated`.
+      security:
+        - thirdPartyOAuth: [applications]
+          dpopProof: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplicationUpdate" }
+      responses:
+        "200":
+          description: The application after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OwnApplication" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/consents/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ConsentId"
+    get:
+      tags: [Consents]
+      operationId: getConsent
+      summary: Read one of the caller's consents
+      security:
+        - thirdPartyOAuth: [consents]
+          dpopProof: []
+      responses:
+        "200":
+          description: The consent.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Consent" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    delete:
+      tags: [Consents]
+      operationId: terminateConsent
+      summary: Terminate one of the caller's consents
+      description: The consent becomes `revoked` with immediate effect and its tokens stop working. The caller is not notified of its own termination.
+      security:
+        - thirdPartyOAuth: [consents]
+          dpopProof: []
+      responses:
+        "200":
+          description: The revoked consent.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Consent" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/customer:
+    get:
+      tags: [Product data]
+      operationId: getCustomerProfile
+      summary: Identification and contact data of the consumer
+      description: Requires the `customer_profile` category.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      responses:
+        "200":
+          description: The consumer's profile.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CustomerProfileResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/InvalidSourceResponse" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/products:
+    get:
+      tags: [Product data]
+      operationId: getProducts
+      summary: The consumer's consented products
+      description: |
+        Without `categories`, returns every product category the consent covers
+        (`deposit_accounts`, `consumer_loans`) and only those; `meta.data_categories` lists them.
+        With `categories`, every listed category must be consented, otherwise the request is
+        refused with `data_category_not_consented`.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      parameters:
+        - name: categories
+          in: query
+          required: false
+          description: Comma-separated product categories, for example `deposit_accounts,consumer_loans`.
+          schema: { type: string, pattern: "^(deposit_accounts|consumer_loans)(,(deposit_accounts|consumer_loans))*$" }
+      responses:
+        "200":
+          description: The consented products.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductsResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/InvalidSourceResponse" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/products/deposit-accounts:
+    get:
+      tags: [Product data]
+      operationId: listDepositAccounts
+      summary: Savings, checking and term deposit accounts
+      description: Requires the `deposit_accounts` category.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      responses:
+        "200":
+          description: The consumer's deposit accounts.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DepositAccountsResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/InvalidSourceResponse" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/products/consumer-loans:
+    get:
+      tags: [Product data]
+      operationId: listConsumerLoans
+      summary: Consumer loans (summary)
+      description: Requires the `consumer_loans` category.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      responses:
+        "200":
+          description: The consumer's consumer loans.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsumerLoansResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "502": { $ref: "#/components/responses/InvalidSourceResponse" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/products/consumer-loans/{loanId}:
+    get:
+      tags: [Product data]
+      operationId: getConsumerLoan
+      summary: One consumer loan with its conditions
+      description: Requires the `consumer_loans` category.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      parameters:
+        - name: loanId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: The loan.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsumerLoanResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "502": { $ref: "#/components/responses/InvalidSourceResponse" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/portability-requests:
+    post:
+      tags: [Portability]
+      operationId: requestPortabilityInformation
+      summary: Request the information of a consumer loan for its portability assessment
+      description: |
+        Requires a consent with the `consumer_loan_portability` category (which can only be
+        granted together with `consumer_loans` and the `credit_portability_assessment` purpose).
+        Every request is recorded with its status and gets an identifier, also when it is
+        refused because the loan does not exist (`consumer_loan_not_found`) or is paid off
+        (`consumer_loan_not_eligible`); the identifier is then in `details.portability_request_id`.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PortabilityRequestInput" }
+      responses:
+        "201":
+          description: The information package.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+            Location:
+              description: The portability request.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortabilityPackageResponse" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "502": { $ref: "#/components/responses/InvalidSourceResponse" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/portability-requests/{id}:
+    get:
+      tags: [Portability]
+      operationId: getPortabilityRequest
+      summary: Status of a portability request
+      description: Only the third party that made the request, under a consent of the same consumer, can read it.
+      security:
+        - thirdPartyOAuth: [customer_data]
+          dpopProof: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The request.
+          headers:
+            Exchange-Profile: { $ref: "#/components/headers/ExchangeProfile" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PortabilityRequestResponse" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /open-finance/notifications/jwks:
+    get:
+      tags: [Notifications]
+      operationId: getNotificationKeys
+      summary: Public keys that verify consent notifications
+      description: The notification's `kid` header names the key. Keys rotate by adding the new key first and keeping the old one published while notifications signed with it may still be retried.
+      responses:
+        "200":
+          description: JSON Web Key Set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicJwks" }
+
+  /admin/third-parties:
+    get:
+      tags: [Administration]
+      operationId: listThirdParties
+      summary: List third parties
+      security:
+        - adminBearer: []
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, enabled, suspended, revoked] }
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: Third parties with their applications.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ThirdParty" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/third-parties/{id}:
+    get:
+      tags: [Administration]
+      operationId: getThirdParty
+      summary: Third party with its applications and status history
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/ThirdPartyId"
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: The third party.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThirdPartyDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/third-parties/{id}/applications:
+    post:
+      tags: [Administration]
+      operationId: addApplication
+      summary: Add an application to a third party
+      description: Appended to the access log as `application.registered` with the officer.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/ThirdPartyId"
+        - $ref: "#/components/parameters/AdminActor"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApplicationInput" }
+      responses:
+        "201":
+          description: The new application.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Application" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/third-parties/{id}/{action}:
+    post:
+      tags: [Administration]
+      operationId: changeThirdPartyStatus
+      summary: Enable, suspend or revoke a third party
+      description: |
+        `pending → enabled | revoked`, `enabled → suspended | revoked`, `suspended → enabled | revoked`.
+        Suspending and revoking require a reason. The third party's consents follow: suspending
+        suspends them, enabling again reactivates those still valid, revoking revokes them. Each
+        change is appended to the access log (`third_party.enabled`, `third_party.suspended`,
+        `third_party.reenabled`, `third_party.revoked`) with the officer, before the consent changes
+        it causes. The reason is internal: the consent changes and their notifications carry the
+        codes `third_party_suspended`, `third_party_reenabled` and `third_party_revoked` instead.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/ThirdPartyId"
+        - name: action
+          in: path
+          required: true
+          schema: { type: string, enum: [enable, suspend, revoke] }
+        - $ref: "#/components/parameters/AdminActor"
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatusChangeInput" }
+      responses:
+        "200":
+          description: The third party after the change.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ThirdPartyDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/consents:
+    get:
+      tags: [Administration]
+      operationId: listConsents
+      summary: List consents
+      security:
+        - adminBearer: []
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/ConsentStatus" }
+        - name: third_party_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: subject_id
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: purpose
+          in: query
+          schema: { type: string, pattern: "^[a-z][a-z0-9_]{2,63}$" }
+        - name: before
+          in: query
+          description: Cursor (`next_before` of the previous page).
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_before]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConsentForAdmin" }
+                  next_before: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/consents/{id}:
+    get:
+      tags: [Administration]
+      operationId: getConsentForAdmin
+      summary: Consent with its evidence and status history
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/ConsentId"
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: The consent.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentDetailForAdmin" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/consents/{id}/revoke:
+    post:
+      tags: [Administration]
+      operationId: revokeConsentAsAdmin
+      summary: Revoke a consent
+      description: |
+        Immediate effect. The third party is notified at its notification URI with the reason
+        `revoked_by_entity`. The `reason` written here is internal: it is kept in the consent's
+        history and in the access log, and is never sent to the third party.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/ConsentId"
+        - $ref: "#/components/parameters/AdminActor"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        "200":
+          description: The revoked consent.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentDetailForAdmin" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/access-log:
+    get:
+      tags: [Administration]
+      operationId: listAccessLog
+      summary: Access log entries
+      description: Oldest first. Includes data accesses (`data.access`), refusals, consent lifecycle events, token issuance, portability reads, notification outcomes, the third-party lifecycle (`third_party.registered`, `third_party.enabled`, `third_party.suspended`, `third_party.reenabled`, `third_party.revoked`) and application changes (`application.registered`, `application.updated`).
+      security:
+        - adminBearer: []
+      parameters:
+        - name: consent_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: third_party_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: subject_id
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: event_type
+          in: query
+          schema: { type: string, pattern: "^[a-z_]+\\.[a-z_]+$", examples: [data.access] }
+        - name: after
+          in: query
+          description: Cursor (`next_after` of the previous page).
+          schema: { type: string, pattern: "^\\d{1,18}$" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_after]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/AccessLogEntry" }
+                  next_after: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/access-log/verify:
+    get:
+      tags: [Administration]
+      operationId: verifyAccessLog
+      summary: Verify the integrity of the access log chain
+      description: Each entry is checked with the key named by its `key_id`. An entry sealed with a key that is no longer configured is reported as `unknown_key`, not as an alteration.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: Whether the chain is intact, or where it breaks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChainVerification" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+    post:
+      tags: [Administration]
+      operationId: verifyAccessLogAgainstCheckpoint
+      summary: Verify the chain against a checkpoint kept outside the module
+      description: Verifies the chain as the `GET` does and also requires it to reach the checkpoint's sequence with the same hash. A chain whose last entries were deleted reports `truncated_before_checkpoint`; a different entry at that sequence reports `checkpoint_hash_mismatch`.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/AdminActor"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [checkpoint]
+              properties:
+                checkpoint: { type: string, maxLength: 4096, description: The `checkpoint` returned by `GET /admin/access-log/checkpoint`. }
+      responses:
+        "200":
+          description: Whether the chain is intact up to the checkpoint and beyond, or where it breaks.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChainVerification" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/access-log/checkpoint:
+    get:
+      tags: [Administration]
+      operationId: getAccessLogCheckpoint
+      summary: Signed checkpoint of the last entry of the chain
+      description: Verifies the whole chain and, only if it is intact, returns its last `sequence` and `hash` signed with the first key of `ACCESS_LOG_CHECKPOINT_JWKS` (a JWT with `typ` `access-log-checkpoint+jwt`). The entity keeps these checkpoints outside the module's database, for example in its archive or audit system, and presents the latest one to `POST /admin/access-log/verify` to detect that the end of the chain was deleted.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: The signed checkpoint and its contents.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccessLogCheckpoint" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/access-log/checkpoint/jwks:
+    get:
+      tags: [Administration]
+      operationId: getAccessLogCheckpointKeys
+      summary: Public keys that verify access log checkpoints
+      description: Lets the entity's audit system check a checkpoint's signature on its own. The checkpoint's `kid` header names the key.
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: JSON Web Key Set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicJwks" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+
+  /admin/consent-notifications:
+    get:
+      tags: [Administration]
+      operationId: listConsentNotifications
+      summary: Consent notifications and their delivery status
+      security:
+        - adminBearer: []
+      parameters:
+        - name: consent_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, delivered, failed] }
+        - name: before
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_before]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ConsentNotification" }
+                  next_before: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/consent-notifications/{id}/retry:
+    post:
+      tags: [Administration]
+      operationId: retryConsentNotification
+      summary: Queue a failed notification again
+      description: Only `failed` notifications can be retried; the attempt counter restarts and the notification keeps its identifier (`jti`).
+      security:
+        - adminBearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: The notification, pending again.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConsentNotification" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /admin/portability-requests:
+    get:
+      tags: [Administration]
+      operationId: listPortabilityRequests
+      summary: Portability requests
+      security:
+        - adminBearer: []
+      parameters:
+        - name: consent_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: third_party_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: subject_id
+          in: query
+          schema: { type: string, maxLength: 128 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [information_delivered, rejected] }
+        - name: before
+          in: query
+          schema: { type: string, format: uuid }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/AdminActor"
+      responses:
+        "200":
+          description: Newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, next_before]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/PortabilityRequestForAdmin" }
+                  next_before: { type: [string, "null"] }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/AdminUnauthorized" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /oauth/.well-known/openid-configuration:
+    get:
+      tags: [Authorization server]
+      operationId: getAuthorizationServerMetadata
+      summary: Authorization server metadata
+      responses:
+        "200":
+          description: Discovery document.
+          content:
+            application/json:
+              schema: { type: object }
+
+  /oauth/jwks:
+    get:
+      tags: [Authorization server]
+      operationId: getAuthorizationServerKeys
+      summary: Authorization server public keys
+      responses:
+        "200":
+          description: JSON Web Key Set.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicJwks" }
+
+  /oauth/request:
+    post:
+      tags: [Authorization server]
+      operationId: pushAuthorizationRequest
+      summary: Pushed authorization request (RFC 9126)
+      description: Mandatory. Carries the `authorization_details` of type `customer_data_access`, PKCE and `private_key_jwt` client authentication, with a DPoP proof that binds the code to the client's key.
+      parameters:
+        - $ref: "#/components/parameters/DPoPHeader"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/PushedAuthorizationRequest" }
+      responses:
+        "201":
+          description: The `request_uri` to use at the authorization endpoint.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [request_uri, expires_in]
+                properties:
+                  request_uri: { type: string }
+                  expires_in: { type: integer }
+        "400": { $ref: "#/components/responses/OAuthError" }
+        "401": { $ref: "#/components/responses/OAuthError" }
+        "503": { $ref: "#/components/responses/OAuthUnavailable" }
+
+  /oauth/auth:
+    get:
+      tags: [Authorization server]
+      operationId: authorize
+      summary: Authorization endpoint
+      description: Takes only `client_id` and the `request_uri` of a pushed request, and redirects the consumer to the consent screen.
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: request_uri
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "303":
+          description: Redirect to the consent screen or back to the client with the code (or an error) and `iss`.
+        "503": { $ref: "#/components/responses/OAuthUnavailable" }
+
+  /oauth/token:
+    post:
+      tags: [Authorization server]
+      operationId: token
+      summary: Token endpoint
+      description: Grants `authorization_code`, `refresh_token` and `client_credentials` (the latter only for the `consents` scope). Requires a DPoP proof; tokens are DPoP-bound and the response carries the granted `authorization_details` with the `consent_id`. Redeeming an authorization code a second time answers `invalid_grant`, deletes every token of its grant and revokes the consent with the reason `authorization_code_replay`. Using a refresh token again after it was rotated does the same with the reason `refresh_token_replay`. Both revocations are attributed to `system:authorization_server` and notified to the third party.
+      parameters:
+        - $ref: "#/components/parameters/DPoPHeader"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "200":
+          description: Access token.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenResponse" }
+        "400": { $ref: "#/components/responses/OAuthError" }
+        "401": { $ref: "#/components/responses/OAuthError" }
+        "503": { $ref: "#/components/responses/OAuthUnavailable" }
+
+  /oauth/token/introspection:
+    post:
+      tags: [Authorization server]
+      operationId: introspect
+      summary: Token introspection (RFC 7662)
+      description: 'A client can introspect only its own tokens. A token whose consent is no longer active is reported as `{"active": false}`.'
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/ClientAuthenticatedTokenRequest" }
+      responses:
+        "200":
+          description: Introspection result.
+          content:
+            application/json:
+              schema: { type: object, required: [active], properties: { active: { type: boolean } } }
+        "400": { $ref: "#/components/responses/OAuthError" }
+        "401": { $ref: "#/components/responses/OAuthError" }
+        "503": { $ref: "#/components/responses/OAuthUnavailable" }
+
+  /oauth/token/revocation:
+    post:
+      tags: [Authorization server]
+      operationId: revokeToken
+      summary: Token revocation (RFC 7009)
+      description: A client can only revoke its own tokens (`invalid_request` otherwise). Revoking a refresh token deletes its grant and every token issued under it, and terminates the consent with the reason `refresh_token_revoked_by_third_party`, attributed to the client and not notified to it. Revoking an access token does the same with the reason `access_token_revoked_by_third_party`.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/ClientAuthenticatedTokenRequest" }
+      responses:
+        "200":
+          description: Revoked, or the token was unknown.
+        "400": { $ref: "#/components/responses/OAuthError" }
+        "401": { $ref: "#/components/responses/OAuthError" }
+        "503": { $ref: "#/components/responses/OAuthUnavailable" }
+
+  /interaction/{uid}:
+    parameters:
+      - $ref: "#/components/parameters/InteractionId"
+    get:
+      tags: [Consumer screens]
+      operationId: showInteraction
+      summary: Identification or consent screen of an authorization session
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "303": { $ref: "#/components/responses/Redirect" }
+        "400": { $ref: "#/components/responses/HtmlError" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /interaction/{uid}/login:
+    parameters:
+      - $ref: "#/components/parameters/InteractionId"
+    post:
+      tags: [Consumer screens]
+      operationId: interactionLogin
+      summary: Identify the consumer
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/ConsumerLoginForm" }
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+        "400": { $ref: "#/components/responses/HtmlError" }
+        "401": { $ref: "#/components/responses/HtmlPage" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "429": { $ref: "#/components/responses/HtmlError" }
+        "501": { $ref: "#/components/responses/HtmlError" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /interaction/{uid}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/InteractionId"
+    post:
+      tags: [Consumer screens]
+      operationId: interactionConfirm
+      summary: The consumer authorizes the request
+      description: Creates the consent with its evidence and its grant in one transaction.
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+        "400": { $ref: "#/components/responses/HtmlError" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+        "409": { $ref: "#/components/responses/HtmlError" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /interaction/{uid}/abort:
+    parameters:
+      - $ref: "#/components/parameters/InteractionId"
+    post:
+      tags: [Consumer screens]
+      operationId: interactionAbort
+      summary: The consumer rejects the request
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+        "400": { $ref: "#/components/responses/HtmlError" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /consumer:
+    get:
+      tags: [Consumer screens]
+      operationId: consumerHome
+      summary: Redirects to "Mis autorizaciones"
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+
+  /consumer/login:
+    get:
+      tags: [Consumer screens]
+      operationId: consumerLoginPage
+      summary: Identification page of the panel
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "303": { $ref: "#/components/responses/Redirect" }
+    post:
+      tags: [Consumer screens]
+      operationId: consumerLogin
+      summary: Start a panel session
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/ConsumerLoginForm" }
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+        "401": { $ref: "#/components/responses/HtmlPage" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "429": { $ref: "#/components/responses/HtmlError" }
+        "501": { $ref: "#/components/responses/HtmlError" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /consumer/authorizations:
+    get:
+      tags: [Consumer screens]
+      operationId: consumerAuthorizations
+      summary: '"Mis autorizaciones": the consumer''s consents'
+      parameters:
+        - name: resultado
+          in: query
+          schema: { type: string, enum: [revocada, no-revocable] }
+      responses:
+        "200": { $ref: "#/components/responses/HtmlPage" }
+        "303": { $ref: "#/components/responses/Redirect" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /consumer/authorizations/{id}/revoke:
+    post:
+      tags: [Consumer screens]
+      operationId: consumerRevoke
+      summary: The consumer revokes a consent
+      description: Immediate effect. The third party is notified at its notification URI.
+      parameters:
+        - $ref: "#/components/parameters/ConsentId"
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+        "401": { $ref: "#/components/responses/HtmlError" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+        "404": { $ref: "#/components/responses/HtmlError" }
+        "503": { $ref: "#/components/responses/HtmlUnavailable" }
+
+  /consumer/logout:
+    post:
+      tags: [Consumer screens]
+      operationId: consumerLogout
+      summary: End the panel session
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema: { $ref: "#/components/schemas/CsrfForm" }
+      responses:
+        "303": { $ref: "#/components/responses/Redirect" }
+        "401": { $ref: "#/components/responses/HtmlError" }
+        "403": { $ref: "#/components/responses/HtmlError" }
+
+webhooks:
+  consentStatusChanged:
+    post:
+      tags: [Notifications]
+      operationId: consentStatusChanged
+      summary: A consent stopped being active, or became active again
+      description: |
+        Sent to the application's `notification_uri` when the consumer or an administrator
+        revokes a consent, when the module revokes it because an authorization code or a rotated
+        refresh token was presented again (`authorization_code_replay`, `refresh_token_replay`),
+        when it expires, when it is suspended because its third party was suspended, and when it
+        becomes active again because its third party was enabled again. Not sent when the third
+        party terminates the consent itself. `reason` is always a code from a fixed catalogue:
+        `revoked_by_consumer`, `revoked_by_entity` (an administrator revoked it),
+        `authorization_code_replay`, `refresh_token_replay`, `validity_ended`,
+        `third_party_suspended`, `third_party_reenabled` or `third_party_revoked`. The text an administrator writes when
+        revoking a consent or changing a third party's status stays in the entity's records and is
+        never sent.
+
+        The body is a Security Event Token (RFC 8417) delivered by HTTP push (RFC 8935): a JWS
+        with header `typ: secevent+jwt` and the `kid` of a key published at
+        `/open-finance/notifications/jwks`. Claims: `iss` (the module's base URL), `aud` (the
+        application's `client_id`), `iat`, `jti` and `events`, whose single member
+        `<base URL>/open-finance/events/consent-status-changed` holds `consent_id`, `status`
+        (`revoked`, `expired`, `suspended` or `active`), `reason` and `occurred_at`.
+
+        The module only delivers to `https` targets that resolve to public addresses (and, when
+        configured, to an allowed host); the address is checked when connecting, and redirects
+        are not followed.
+
+        Answer with any `2xx` status. Otherwise the module retries with exponential backoff up to
+        its configured number of attempts. Every retry carries the same `jti`, so the receiver
+        can discard duplicates.
+      requestBody:
+        required: true
+        content:
+          application/secevent+jwt:
+            schema: { type: string, description: Compact JWS. }
+      responses:
+        "202":
+          description: Accepted.
+
+components:
+  securitySchemes:
+    thirdPartyOAuth:
+      type: oauth2
+      description: |
+        DPoP-bound access token issued by the module's authorization server, sent as
+        `Authorization: DPoP <token>`. Pushed authorization requests, PKCE `S256` and
+        `private_key_jwt` are mandatory.
+      flows:
+        authorizationCode:
+          authorizationUrl: /oauth/auth
+          tokenUrl: /oauth/token
+          refreshUrl: /oauth/token
+          scopes:
+            customer_data: Consented customer data and portability requests.
+            consents: The caller's consents.
+            openid: OpenID Connect.
+            offline_access: Refresh tokens.
+        clientCredentials:
+          tokenUrl: /oauth/token
+          scopes:
+            consents: The caller's consents.
+            applications: Self-management of the calling application (notification URI and keys).
+    dpopProof:
+      type: apiKey
+      in: header
+      name: DPoP
+      description: DPoP proof (RFC 9449) signed with the key the token is bound to, with `htm`, `htu`, `ath`, a unique `jti` and an `iat` at most 60 seconds old.
+    adminBearer:
+      type: http
+      scheme: bearer
+      description: The entity's admin service token. Only its SHA-256 digest is configured in the module.
+
+  headers:
+    ExchangeProfile:
+      description: Exchange profile that produced the response, as `<name>-<version>`.
+      schema: { type: string, examples: [base-0.1] }
+    RetryAfter:
+      description: Seconds after which the request can be retried.
+      schema: { type: integer, minimum: 1 }
+
+  parameters:
+    ConsentId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ThirdPartyId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InteractionId:
+      name: uid
+      in: path
+      required: true
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    AdminActor:
+      name: X-Admin-Actor
+      in: header
+      required: false
+      description: Officer recorded in status histories.
+      schema: { type: string, pattern: "^[A-Za-z0-9._@-]{1,64}$" }
+    DPoPHeader:
+      name: DPoP
+      in: header
+      required: true
+      schema: { type: string }
+
+  responses:
+    BadRequest:
+      description: "Invalid request: `validation_failed`, `invalid_json` and the specific 400 codes of the catalog."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: "`invalid_token` or `invalid_dpop_proof`, with a `WWW-Authenticate: DPoP` challenge; `consumer_session_required` on consumer screens."
+      headers:
+        WWW-Authenticate:
+          schema: { type: string }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: "`rate_limited`: too many requests from this client on a public route."
+      headers:
+        Retry-After:
+          description: Seconds until the client may retry.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    HtmlError:
+      description: HTML page in Spanish that explains the error and names its code from the `ErrorCode` catalog (for example `csrf_token_invalid`, `consumer_session_required`, `interaction_not_found` or `rate_limited`).
+      content:
+        text/html:
+          schema: { type: string }
+    AdminUnauthorized:
+      description: "`admin_token_missing` or `admin_token_invalid`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: "`insufficient_scope`, `consent_not_active` (with `details.reason`), `data_category_not_consented`, `purpose_not_consented` or `csrf_token_invalid`. Refusals by consent are recorded in the access log."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: "The resource does not exist or does not belong to the caller."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: "The current state does not allow the operation."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    PayloadTooLarge:
+      description: "`payload_too_large`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotImplemented:
+      description: "`consumer_authentication_not_configured`."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InvalidSourceResponse:
+      description: "`data_source_invalid_response`: the customer data source answered outside the data contract, so nothing was delivered."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unavailable:
+      description: "`database_unavailable` (the module's database cannot be reached) or `data_source_unavailable` (the customer data source cannot answer); retry after `Retry-After`."
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    HtmlUnavailable:
+      description: HTML page in Spanish saying that the service is not available right now, naming `database_unavailable` or `data_source_unavailable`.
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        text/html:
+          schema: { type: string }
+    OAuthUnavailable:
+      description: "`temporarily_unavailable`: the module's database or the customer data source cannot answer, as `error_description` says; nothing is spent and the request can be retried after `Retry-After`. The authorization endpoint answers with an HTML page."
+      headers:
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, error_description]
+            properties:
+              error: { const: temporarily_unavailable }
+              error_description: { type: string, examples: ["The module's database is unavailable; retry later", "The customer data source is unavailable; retry later"] }
+        text/html:
+          schema: { type: string }
+    OAuthError:
+      description: Standard OAuth 2.0 error (`invalid_request`, `invalid_client`, `invalid_grant`, `invalid_authorization_details`, `invalid_dpop_proof`...).
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }
+              error_description: { type: string }
+    HtmlPage:
+      description: HTML page in Spanish.
+      content:
+        text/html:
+          schema: { type: string }
+    Redirect:
+      description: Redirect.
+      headers:
+        Location:
+          schema: { type: string }
+
+  schemas:
+    Error:
+      type: object
+      required: [error, error_description]
+      properties:
+        error: { $ref: "#/components/schemas/ErrorCode" }
+        error_description: { type: string }
+        details: {}
+
+    ErrorCode:
+      description: Stable error codes of the module, with the HTTP status that carries each one.
+      oneOf:
+        - { const: validation_failed, x-http-status: 400, description: "The request parameters or body are invalid; details lists each problem." }
+        - { const: invalid_json, x-http-status: 400, description: "The request body is not valid JSON." }
+        - { const: invalid_client_metadata, x-http-status: 400, description: "The application metadata is rejected by the authorization server." }
+        - { const: invalid_redirect_uri, x-http-status: 400, description: "A redirect URI is rejected by the authorization server." }
+        - { const: reason_required, x-http-status: 400, description: "This status change needs a reason." }
+        - { const: admin_actor_invalid, x-http-status: 400, description: "The X-Admin-Actor header is malformed." }
+        - { const: consent_request_expired, x-http-status: 400, description: "The requested consent validity has already ended." }
+        - { const: interaction_not_found, x-http-status: 400, description: "The authorization session was not found or has expired." }
+        - { const: interaction_mismatch, x-http-status: 400, description: "The authorization session does not match the page." }
+        - { const: interaction_step_invalid, x-http-status: 400, description: "The authorization session is not at this step." }
+        - { const: access_log_checkpoint_invalid, x-http-status: 400, description: "The access log checkpoint is malformed, was not signed with a configured checkpoint key, or was issued by another module." }
+        - { const: authorization_details_invalid, x-http-status: 400, description: "The authorization request does not carry exactly one customer_data_access detail." }
+        - { const: admin_token_missing, x-http-status: 401, description: "The admin bearer token is missing." }
+        - { const: admin_token_invalid, x-http-status: 401, description: "The admin bearer token is not valid." }
+        - { const: consumer_session_required, x-http-status: 401, description: "The consumer session is missing or expired." }
+        - { const: invalid_token, x-http-status: 401, description: "The DPoP-bound access token is missing, inactive, not bound to the proof key, meant for another API, or its third party is not enabled." }
+        - { const: invalid_dpop_proof, x-http-status: 401, description: "The DPoP proof is missing, invalid, stale, replayed or does not match the request." }
+        - { const: insufficient_scope, x-http-status: 403, description: "The access token lacks the scope the operation requires." }
+        - { const: consent_not_active, x-http-status: 403, description: "No active consent covers the token; details.reason says why (consent_revoked, consent_expired, consent_suspended, consent_mismatch...)." }
+        - { const: data_category_not_consented, x-http-status: 403, description: "The consent does not cover a data category the operation needs; details lists requested, consented and missing categories." }
+        - { const: purpose_not_consented, x-http-status: 403, description: "The consent was granted for a purpose the operation does not serve." }
+        - { const: csrf_token_invalid, x-http-status: 403, description: "A consumer form is missing a valid anti-forgery token." }
+        - { const: route_not_found, x-http-status: 404, description: "No route matches the method and path." }
+        - { const: third_party_not_found, x-http-status: 404, description: "The third party does not exist." }
+        - { const: application_not_found, x-http-status: 404, description: "The application is not registered." }
+        - { const: consent_not_found, x-http-status: 404, description: "The consent does not exist or does not belong to the caller." }
+        - { const: customer_not_found, x-http-status: 404, description: "The consumer behind the consent is not known to the customer data source." }
+        - { const: consumer_loan_not_found, x-http-status: 404, description: "The consumer has no consumer loan with that identifier." }
+        - { const: portability_request_not_found, x-http-status: 404, description: "The portability request does not exist or does not belong to the caller." }
+        - { const: notification_not_found, x-http-status: 404, description: "The consent notification does not exist." }
+        - { const: sandbox_not_available, x-http-status: 404, description: "The test environment catalog only exists with the simulated customer data source." }
+        - { const: third_party_already_registered, x-http-status: 409, description: "A third party with this tax id is already registered." }
+        - { const: third_party_not_enabled, x-http-status: 409, description: "The third party is not enabled." }
+        - { const: third_party_revoked, x-http-status: 409, description: "The third party is revoked." }
+        - { const: invalid_status_transition, x-http-status: 409, description: "The lifecycle does not allow this status change; details lists the allowed targets." }
+        - { const: status_change_conflict, x-http-status: 409, description: "The status changed concurrently; retry." }
+        - { const: authorization_already_decided, x-http-status: 409, description: "The authorization request was already decided." }
+        - { const: consumer_loan_not_eligible, x-http-status: 409, description: "The consumer loan cannot be assessed for portability (for example, it is paid off)." }
+        - { const: access_log_checkpoint_unavailable, x-http-status: 409, description: "The access log is empty or its chain is not intact, so no checkpoint is issued; details say where it breaks." }
+        - { const: payload_too_large, x-http-status: 413, description: "The request body is too large." }
+        - { const: unsupported_encoding, x-http-status: 415, description: "The request encoding or charset is not supported." }
+        - { const: rate_limited, x-http-status: 429, description: "Too many requests from this client on a public route; Retry-After says when to retry." }
+        - { const: internal_error, x-http-status: 500, description: "Unexpected server error." }
+        - { const: consumer_authentication_not_configured, x-http-status: 501, description: "Consumer authentication is not available for the configured data source." }
+        - { const: data_source_invalid_response, x-http-status: 502, description: "The customer data source answered outside the data contract, so nothing was delivered; the entity is alerted through its logs." }
+        - { const: data_source_unavailable, x-http-status: 503, description: "The customer data source cannot answer right now; Retry-After says when to retry." }
+        - { const: database_unavailable, x-http-status: 503, description: "The module's database cannot be reached right now; Retry-After says when to retry." }
+
+    Timestamp: { type: string, format: date-time }
+    NullableTimestamp: { type: [string, "null"], format: date-time }
+    CalendarDate: { type: string, format: date }
+
+    Money:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: "^(0|[1-9]\\d{0,14})\\.\\d{2}$", description: "Non-negative decimal amount with exactly two decimals, for example `1250000.00`." }
+        currency: { type: string, const: COP }
+
+    Balance:
+      type: object
+      additionalProperties: false
+      required: [amount, currency]
+      description: Account balance. Negative when the account is overdrawn.
+      properties:
+        amount: { type: string, pattern: "^-?(0|[1-9]\\d{0,14})\\.\\d{2}$", description: "Signed decimal amount with exactly two decimals, for example `-35000.00`." }
+        currency: { type: string, const: COP }
+
+    Rate:
+      type: string
+      pattern: "^(0|[1-9]\\d{0,2})\\.\\d{2}$"
+      description: "Annual effective rate, in percent, with exactly two decimals: `18.50` is 18.5 %."
+
+    DataCategory:
+      type: string
+      enum: [customer_profile, consumer_loans, deposit_accounts, consumer_loan_portability]
+
+    ConsentStatus:
+      type: string
+      enum: [requested, active, rejected, revoked, expired, suspended]
+
+    AccessMeta:
+      type: object
+      additionalProperties: false
+      required: [consent_id, retrieved_at]
+      properties:
+        consent_id: { type: string, format: uuid }
+        retrieved_at: { $ref: "#/components/schemas/Timestamp" }
+
+    CustomerProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [given_names, family_names, document, birth_date, email, mobile_phone, city, department, customer_since]
+          properties:
+            given_names: { type: string }
+            family_names: { type: string }
+            document:
+              type: object
+              additionalProperties: false
+              required: [type, number]
+              properties:
+                type: { type: string, enum: [CC, CE, PA] }
+                number: { type: string }
+            birth_date: { $ref: "#/components/schemas/CalendarDate" }
+            email: { type: string, format: email }
+            mobile_phone: { type: string }
+            city: { type: string }
+            department: { type: string }
+            customer_since: { $ref: "#/components/schemas/CalendarDate" }
+        meta: { $ref: "#/components/schemas/AccessMeta" }
+
+    DepositAccount:
+      type: object
+      additionalProperties: false
+      required: [deposit_account_id, type, product_name, masked_number, available_balance, ledger_balance, balance_as_of, annual_effective_rate, opened_at, maturity_date, status]
+      properties:
+        deposit_account_id: { type: string }
+        type: { type: string, enum: [savings, checking, term_deposit] }
+        product_name: { type: string }
+        masked_number: { type: string }
+        available_balance: { $ref: "#/components/schemas/Balance" }
+        ledger_balance: { $ref: "#/components/schemas/Balance" }
+        balance_as_of: { $ref: "#/components/schemas/CalendarDate" }
+        annual_effective_rate:
+          oneOf:
+            - { $ref: "#/components/schemas/Rate" }
+            - { type: "null" }
+        opened_at: { $ref: "#/components/schemas/CalendarDate" }
+        maturity_date: { type: [string, "null"], format: date }
+        status: { type: string, enum: [active, inactive] }
+
+    ConsumerLoanSummary:
+      type: object
+      required: [consumer_loan_id, product, product_name, masked_number, outstanding_balance, balance_as_of, status]
+      properties:
+        consumer_loan_id: { type: string }
+        product: { type: string, enum: [free_investment, payroll, vehicle] }
+        product_name: { type: string }
+        masked_number: { type: string }
+        outstanding_balance: { $ref: "#/components/schemas/Money" }
+        balance_as_of: { $ref: "#/components/schemas/CalendarDate" }
+        status: { type: string, enum: [current, past_due, paid_off] }
+
+    ConsumerLoanDetail:
+      allOf:
+        - { $ref: "#/components/schemas/ConsumerLoanSummary" }
+        - type: object
+          required: [original_principal, installment_amount, annual_effective_rate, rate_type, term_months, installments_paid, remaining_installments, disbursement_date, next_payment_date, maturity_date, days_past_due]
+          properties:
+            original_principal: { $ref: "#/components/schemas/Money" }
+            installment_amount: { $ref: "#/components/schemas/Money" }
+            annual_effective_rate: { $ref: "#/components/schemas/Rate" }
+            rate_type: { type: string, enum: [fixed] }
+            term_months: { type: integer, minimum: 1 }
+            installments_paid: { type: integer, minimum: 0 }
+            remaining_installments: { type: integer, minimum: 0 }
+            disbursement_date: { $ref: "#/components/schemas/CalendarDate" }
+            next_payment_date: { type: [string, "null"], format: date }
+            maturity_date: { $ref: "#/components/schemas/CalendarDate" }
+            days_past_due: { type: integer, minimum: 0 }
+
+    DepositAccountsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/DepositAccount" }
+        meta: { $ref: "#/components/schemas/AccessMeta" }
+
+    ConsumerLoansResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: "#/components/schemas/ConsumerLoanSummary" }
+        meta: { $ref: "#/components/schemas/AccessMeta" }
+
+    ConsumerLoanResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/ConsumerLoanDetail" }
+        meta: { $ref: "#/components/schemas/AccessMeta" }
+
+    ProductsResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          description: Only the consented product categories are present.
+          properties:
+            deposit_accounts:
+              type: array
+              items: { $ref: "#/components/schemas/DepositAccount" }
+            consumer_loans:
+              type: array
+              items: { $ref: "#/components/schemas/ConsumerLoanSummary" }
+        meta:
+          type: object
+          additionalProperties: false
+          required: [consent_id, retrieved_at, data_categories]
+          properties:
+            consent_id: { type: string, format: uuid }
+            retrieved_at: { $ref: "#/components/schemas/Timestamp" }
+            data_categories:
+              type: array
+              items: { type: string, enum: [deposit_accounts, consumer_loans] }
+
+    PortabilityRequestInput:
+      type: object
+      additionalProperties: false
+      required: [consumer_loan_id]
+      properties:
+        consumer_loan_id: { type: string, minLength: 1, maxLength: 128 }
+
+    PortabilityRequest:
+      type: object
+      required: [portability_request_id, consumer_loan_id, status, reason, requested_at]
+      properties:
+        portability_request_id: { type: string, format: uuid }
+        consumer_loan_id: { type: string }
+        status: { type: string, enum: [information_delivered, rejected] }
+        reason: { type: [string, "null"], examples: [consumer_loan_not_found, consumer_loan_not_eligible] }
+        requested_at: { $ref: "#/components/schemas/Timestamp" }
+
+    PortableConsumerLoan:
+      type: object
+      additionalProperties: false
+      required: [consumer_loan_id, product, product_name, masked_number, outstanding_balance, balance_as_of, annual_effective_rate, rate_type, remaining_term_months, installment_amount, next_payment_date, status]
+      properties:
+        consumer_loan_id: { type: string }
+        product: { type: string, enum: [free_investment, payroll, vehicle] }
+        product_name: { type: string }
+        masked_number: { type: string }
+        outstanding_balance: { $ref: "#/components/schemas/Money" }
+        balance_as_of: { $ref: "#/components/schemas/CalendarDate" }
+        annual_effective_rate: { $ref: "#/components/schemas/Rate" }
+        rate_type: { type: string, enum: [fixed] }
+        remaining_term_months: { type: integer, minimum: 0 }
+        installment_amount: { $ref: "#/components/schemas/Money" }
+        next_payment_date: { type: [string, "null"], format: date }
+        status: { type: string, enum: [current, past_due] }
+
+    PortabilityPackageResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data:
+          allOf:
+            - { $ref: "#/components/schemas/PortabilityRequest" }
+          type: object
+          required: [consumer_loan]
+          properties:
+            consumer_loan: { $ref: "#/components/schemas/PortableConsumerLoan" }
+        meta: { $ref: "#/components/schemas/AccessMeta" }
+
+    PortabilityRequestResponse:
+      type: object
+      additionalProperties: false
+      required: [data, meta]
+      properties:
+        data: { $ref: "#/components/schemas/PortabilityRequest" }
+        meta: { $ref: "#/components/schemas/AccessMeta" }
+
+    PortabilityRequestForAdmin:
+      allOf:
+        - { $ref: "#/components/schemas/PortabilityRequest" }
+        - type: object
+          required: [consent_id, third_party_id, subject_id, exchange_profile, request_id]
+          properties:
+            consent_id: { type: string, format: uuid }
+            third_party_id: { type: string, format: uuid }
+            subject_id: { type: string }
+            exchange_profile: { type: string }
+            request_id: { type: [string, "null"] }
+
+    Consent:
+      type: object
+      required: [consent_id, status, purpose, purpose_description, data_categories, valid_from, expires_at, status_changed_at, created_at]
+      properties:
+        consent_id: { type: string, format: uuid }
+        status: { $ref: "#/components/schemas/ConsentStatus" }
+        purpose: { type: string }
+        purpose_description: { type: string }
+        data_categories:
+          type: array
+          items: { $ref: "#/components/schemas/DataCategory" }
+        valid_from: { $ref: "#/components/schemas/NullableTimestamp" }
+        expires_at: { $ref: "#/components/schemas/Timestamp" }
+        status_changed_at: { $ref: "#/components/schemas/Timestamp" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+
+    ConsentForAdmin:
+      allOf:
+        - { $ref: "#/components/schemas/Consent" }
+        - type: object
+          required: [subject_id, third_party_id, client_id]
+          properties:
+            subject_id: { type: string }
+            third_party_id: { type: string, format: uuid }
+            client_id: { type: [string, "null"] }
+
+    StatusChange:
+      type: object
+      required: [from, to, reason, actor, occurred_at]
+      properties:
+        from: { type: [string, "null"] }
+        to: { type: string }
+        reason: { type: [string, "null"] }
+        actor: { type: string }
+        occurred_at: { $ref: "#/components/schemas/Timestamp" }
+
+    ConsentDetailForAdmin:
+      allOf:
+        - { $ref: "#/components/schemas/ConsentForAdmin" }
+        - type: object
+          required: [grant_id, authorization_details, evidence, status_history]
+          properties:
+            grant_id: { type: [string, "null"] }
+            authorization_details: { $ref: "#/components/schemas/CustomerDataAccessDetail" }
+            evidence:
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [captured_at, channel, terms_version, presented, user_agent, ip_address]
+                  properties:
+                    captured_at: { $ref: "#/components/schemas/Timestamp" }
+                    channel: { type: string, enum: [module_web, entity_channel] }
+                    terms_version: { type: string }
+                    presented: { type: object, description: Exactly what the consent screen showed. }
+                    user_agent: { type: [string, "null"] }
+                    ip_address: { type: [string, "null"] }
+            status_history:
+              type: array
+              items: { $ref: "#/components/schemas/StatusChange" }
+
+    CustomerDataAccessDetail:
+      type: object
+      description: Rich Authorization Request detail that expresses a consent.
+      required: [type, actions, datatypes, purpose, purpose_description, expires_at]
+      properties:
+        type: { type: string, const: customer_data_access }
+        actions:
+          type: array
+          items: { type: string, const: read }
+        datatypes:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/DataCategory" }
+          description: "`consumer_loan_portability` requires `consumer_loans` and the `credit_portability_assessment` purpose."
+        purpose: { type: string, pattern: "^[a-z][a-z0-9_]{2,63}$", examples: [credit_portability_assessment] }
+        purpose_description: { type: string, minLength: 10, maxLength: 500 }
+        expires_at: { $ref: "#/components/schemas/Timestamp" }
+        consent_id: { type: string, format: uuid, description: Added by the module to the granted detail. }
+
+    AccessLogEntry:
+      type: object
+      required: [sequence, id, occurred_at, event_type, outcome, third_party_id, client_id, consent_id, subject_id, resource, data_categories, reason, request_id, details, previous_hash, key_id, hash]
+      properties:
+        sequence: { type: string, pattern: "^\\d+$" }
+        id: { type: string, format: uuid }
+        occurred_at: { $ref: "#/components/schemas/Timestamp" }
+        event_type: { type: string, examples: [data.access, consent.revoked, portability.read, notification.delivered, notification.requeued, application.updated, third_party.suspended] }
+        outcome: { type: string, enum: [allowed, denied] }
+        third_party_id: { type: [string, "null"], format: uuid }
+        client_id: { type: [string, "null"] }
+        consent_id: { type: [string, "null"], format: uuid }
+        subject_id: { type: [string, "null"] }
+        resource: { type: [string, "null"], examples: ["GET /open-finance/products/deposit-accounts"] }
+        data_categories:
+          type: array
+          items: { type: string }
+        reason: { type: [string, "null"] }
+        request_id: { type: [string, "null"] }
+        details: { type: [object, "null"] }
+        previous_hash: { type: [string, "null"] }
+        key_id: { type: string, description: Id of the access log key that sealed the entry. }
+        hash: { type: string }
+
+    AccessLogCheckpoint:
+      type: object
+      required: [checkpoint, sequence, hash, issued_at, kid]
+      properties:
+        checkpoint: { type: string, description: "Compact JWS (`typ` `access-log-checkpoint+jwt`) with the claims `iss`, `iat`, `sequence` and `hash`." }
+        sequence: { type: string, pattern: "^\\d+$" }
+        hash: { type: string, pattern: "^[0-9a-f]{64}$" }
+        issued_at: { $ref: "#/components/schemas/Timestamp" }
+        kid: { type: string }
+
+    ChainVerification:
+      oneOf:
+        - type: object
+          required: [intact, checked, head]
+          properties:
+            intact: { const: true }
+            checked: { type: integer }
+            head:
+              oneOf:
+                - type: "null"
+                - type: object
+                  required: [sequence, hash]
+                  properties:
+                    sequence: { type: string }
+                    hash: { type: string }
+            checkpoint:
+              type: object
+              description: Present when a checkpoint was presented; the chain reaches it with the same hash.
+              required: [sequence, hash, issued_at]
+              properties:
+                sequence: { type: string }
+                hash: { type: string }
+                issued_at: { $ref: "#/components/schemas/Timestamp" }
+        - type: object
+          required: [intact, checked, broken_at, problem, expected, key_id]
+          properties:
+            intact: { const: false }
+            checked: { type: integer }
+            broken_at: { type: string, description: "Sequence of the first entry that fails; for `truncated_before_checkpoint`, the first missing one." }
+            problem:
+              type: string
+              enum: [sequence_gap, previous_hash_mismatch, hash_mismatch, unknown_key, checkpoint_hash_mismatch, truncated_before_checkpoint]
+              description: "`unknown_key`: the entry was sealed with a key that is no longer configured (`key_id`), so it cannot be checked; it is not reported as an alteration. `truncated_before_checkpoint`: the chain ends before the checkpoint's sequence. `checkpoint_hash_mismatch`: the entry at the checkpoint's sequence is not the one the checkpoint anchored."
+            expected: { type: [string, "null"], description: "The expected sequence (`sequence_gap`, `truncated_before_checkpoint`) or hash (`checkpoint_hash_mismatch`)." }
+            key_id: { type: [string, "null"] }
+
+    ConsentNotification:
+      type: object
+      required: [notification_id, consent_id, client_id, consent_status, reason, occurred_at, status, attempts, next_attempt_at, last_attempt_at, last_response_status, last_error, delivered_at, created_at]
+      properties:
+        notification_id: { type: string, format: uuid, description: Also the `jti` of the notification. }
+        consent_id: { type: string, format: uuid }
+        client_id: { type: string }
+        consent_status: { type: string, enum: [revoked, expired, suspended, active] }
+        reason: { type: [string, "null"] }
+        occurred_at: { $ref: "#/components/schemas/Timestamp" }
+        status: { type: string, enum: [pending, delivered, failed] }
+        attempts: { type: integer, minimum: 0 }
+        next_attempt_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        last_attempt_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        last_response_status: { type: [integer, "null"] }
+        last_error: { type: [string, "null"], examples: [http_503, timeout, network_error, notification_address_not_allowed] }
+        delivered_at: { $ref: "#/components/schemas/NullableTimestamp" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+
+    PublicJwks:
+      type: object
+      required: [keys]
+      properties:
+        keys:
+          type: array
+          items:
+            type: object
+            required: [kty]
+            properties:
+              kty: { type: string }
+              kid: { type: string }
+              alg: { type: string }
+              use: { type: string }
+            not:
+              anyOf:
+                - { required: [d] }
+                - { required: [p] }
+                - { required: [k] }
+
+    Application:
+      type: object
+      required: [client_id, client_name, status, grant_types, redirect_uris, scope, token_endpoint_auth_method, jwks_uri, jwks, notification_uri, created_at]
+      properties:
+        client_id: { type: string }
+        client_name: { type: string }
+        status: { type: string, enum: [active, disabled] }
+        grant_types:
+          type: array
+          items: { type: string, enum: [authorization_code, refresh_token, client_credentials] }
+        redirect_uris:
+          type: array
+          items: { type: string, format: uri }
+        scope: { type: string }
+        token_endpoint_auth_method: { type: string, const: private_key_jwt }
+        jwks_uri: { type: [string, "null"], format: uri }
+        jwks: { type: [object, "null"] }
+        notification_uri: { type: [string, "null"], format: uri }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+
+    ThirdParty:
+      type: object
+      required: [id, legal_name, tax_id, contact_email, status, status_reason, status_changed_at, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        legal_name: { type: string }
+        tax_id: { type: string, pattern: "^\\d{9}-\\d$" }
+        contact_email: { type: string, format: email }
+        status: { type: string, enum: [pending, enabled, suspended, revoked] }
+        status_reason: { type: [string, "null"] }
+        status_changed_at: { $ref: "#/components/schemas/Timestamp" }
+        created_at: { $ref: "#/components/schemas/Timestamp" }
+        applications:
+          type: array
+          items: { $ref: "#/components/schemas/Application" }
+
+    ThirdPartyDetail:
+      allOf:
+        - { $ref: "#/components/schemas/ThirdParty" }
+        - type: object
+          required: [applications, status_history]
+          properties:
+            status_history:
+              type: array
+              items: { $ref: "#/components/schemas/StatusChange" }
+
+    ApplicationInput:
+      type: object
+      additionalProperties: false
+      required: [client_name]
+      description: Exactly one of `jwks` or `jwks_uri`. `redirect_uris` is required for `authorization_code`.
+      properties:
+        client_name: { type: string, minLength: 3, maxLength: 120 }
+        redirect_uris:
+          type: array
+          maxItems: 10
+          items: { type: string, format: uri, pattern: "^https://" }
+        grant_types:
+          type: array
+          minItems: 1
+          items: { type: string, enum: [authorization_code, refresh_token, client_credentials] }
+          default: [authorization_code, refresh_token, client_credentials]
+        scope: { type: string, default: openid offline_access customer_data consents applications }
+        jwks:
+          type: object
+          additionalProperties: false
+          required: [keys]
+          properties:
+            keys:
+              type: array
+              minItems: 1
+              maxItems: 10
+              items: { type: object }
+        jwks_uri: { type: string, format: uri, pattern: "^https://" }
+        notification_uri:
+          type: string
+          format: uri
+          description: HTTPS endpoint that receives the consent notifications. It must not point to a private, loopback or reserved address and, when the module restricts notification hosts, must use an allowed host. Plain HTTP is accepted only for private targets outside production.
+
+    OwnApplication:
+      allOf:
+        - { $ref: "#/components/schemas/Application" }
+        - type: object
+          required: [updated_at, third_party]
+          properties:
+            updated_at: { $ref: "#/components/schemas/Timestamp" }
+            third_party:
+              type: object
+              required: [id, legal_name, tax_id, status]
+              properties:
+                id: { type: string, format: uuid }
+                legal_name: { type: string }
+                tax_id: { type: string, pattern: "^\\d{9}-\\d$" }
+                status: { type: string, enum: [pending, enabled, suspended, revoked] }
+
+    ApplicationUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: At least one member; `jwks` and `jwks_uri` are exclusive and replace the current keys.
+      properties:
+        notification_uri:
+          type: [string, "null"]
+          format: uri
+          description: Same rules as at registration; `null` stops the notifications.
+        jwks:
+          type: object
+          additionalProperties: false
+          required: [keys]
+          properties:
+            keys:
+              type: array
+              minItems: 1
+              maxItems: 10
+              items: { type: object }
+        jwks_uri: { type: string, format: uri, pattern: "^https://" }
+
+    TestConsumers:
+      type: object
+      required: [data_source, data]
+      properties:
+        data_source: { type: string, const: simulated }
+        data:
+          type: array
+          items:
+            type: object
+            required: [document_type, document_number, given_names, family_names, city, consumer_loans, deposit_accounts]
+            properties:
+              document_type: { type: string, enum: [CC, CE, PA] }
+              document_number: { type: string }
+              given_names: { type: string }
+              family_names: { type: string }
+              city: { type: string }
+              consumer_loans: { type: integer, minimum: 0 }
+              deposit_accounts: { type: integer, minimum: 0 }
+
+    RegistrationInput:
+      type: object
+      additionalProperties: false
+      required: [legal_name, tax_id, contact_email, application]
+      properties:
+        legal_name: { type: string, minLength: 3, maxLength: 200 }
+        tax_id: { type: string, pattern: "^\\d{9}-\\d$", description: NIT with its check digit. }
+        contact_email: { type: string, format: email }
+        application: { $ref: "#/components/schemas/ApplicationInput" }
+
+    StatusChangeInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    Health:
+      type: object
+      required: [status, checks, data_source]
+      properties:
+        status: { type: string, enum: [ok, unavailable] }
+        checks:
+          type: object
+          required: [database, customer_data_source]
+          properties:
+            database: { type: string, enum: [ok, unavailable] }
+            customer_data_source: { type: string, enum: [ok, unavailable] }
+        data_source: { type: string }
+
+    ConsumerLoginForm:
+      type: object
+      required: [csrf_token, document_type, document_number]
+      properties:
+        csrf_token: { type: string }
+        document_type: { type: string, enum: [CC, CE, PA] }
+        document_number: { type: string, pattern: "^[A-Za-z0-9]{5,12}$" }
+
+    CsrfForm:
+      type: object
+      required: [csrf_token]
+      properties:
+        csrf_token: { type: string }
+
+    PushedAuthorizationRequest:
+      type: object
+      required: [client_id, client_assertion_type, client_assertion, response_type, redirect_uri, scope, code_challenge, code_challenge_method, authorization_details]
+      properties:
+        client_id: { type: string }
+        client_assertion_type: { type: string, const: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" }
+        client_assertion: { type: string }
+        response_type: { type: string, const: code }
+        redirect_uri: { type: string, format: uri }
+        scope: { type: string, examples: [openid customer_data] }
+        state: { type: string }
+        code_challenge: { type: string }
+        code_challenge_method: { type: string, const: S256 }
+        authorization_details:
+          type: string
+          description: JSON array with exactly one `customer_data_access` detail (see `CustomerDataAccessDetail`).
+
+    TokenRequest:
+      type: object
+      required: [grant_type, client_id, client_assertion_type, client_assertion]
+      properties:
+        grant_type: { type: string, enum: [authorization_code, refresh_token, client_credentials] }
+        code: { type: string }
+        redirect_uri: { type: string, format: uri }
+        code_verifier: { type: string }
+        refresh_token: { type: string }
+        scope: { type: string }
+        client_id: { type: string }
+        client_assertion_type: { type: string, const: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" }
+        client_assertion: { type: string }
+
+    ClientAuthenticatedTokenRequest:
+      type: object
+      required: [token, client_id, client_assertion_type, client_assertion]
+      properties:
+        token: { type: string }
+        client_id: { type: string }
+        client_assertion_type: { type: string, const: "urn:ietf:params:oauth:client-assertion-type:jwt-bearer" }
+        client_assertion: { type: string }
+
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string, const: DPoP }
+        expires_in: { type: integer }
+        scope: { type: string }
+        refresh_token: { type: string }
+        id_token: { type: string }
+        authorization_details:
+          type: array
+          items: { $ref: "#/components/schemas/CustomerDataAccessDetail" }
